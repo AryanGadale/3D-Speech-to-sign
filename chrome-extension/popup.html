@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ASL Interpreter Studio</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-card">
+    <header class="popup-header">
+      <div class="brand">
+        <span class="logo">ASL</span>
+        <div>
+          <h1>ASL Interpreter Studio</h1>
+          <p class="subtitle">YouTube Corner Overlay</p>
+        </div>
+      </div>
+      <span id="server-status" class="status-pill checking">Checking...</span>
+    </header>
+
+    <section class="control-group">
+      <div class="control-row">
+        <div>
+          <div class="control-label">Floating ASL Model</div>
+          <div class="control-hint">Show 3D interpreter on YouTube</div>
+        </div>
+        <label class="switch">
+          <input id="toggle-enabled" type="checkbox" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+    </section>
+
+    <section class="control-group">
+      <label class="field-label" for="corner-select">Corner Placement</label>
+      <select id="corner-select" class="select-input">
+        <option value="bottom-right">Bottom-Right</option>
+        <option value="bottom-left">Bottom-Left</option>
+        <option value="top-right">Top-Right</option>
+      </select>
+
+      <label class="field-label" for="size-select" style="margin-top:10px;">Overlay Size</label>
+      <select id="size-select" class="select-input">
+        <option value="compact">Compact (250 &times; 330)</option>
+        <option value="medium">Medium (300 &times; 388)</option>
+      </select>
+    </section>
+
+    <section class="control-group">
+      <label class="field-label" for="ext-gemini-key">Gemini API Key (Optional)</label>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <input id="ext-gemini-key" type="password" class="select-input" placeholder="AIza..." style="flex:1;">
+        <button id="ext-save-key" type="button" style="background:#2563eb;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">Save</button>
+      </div>
+    </section>
+
+    <section class="control-group">
+      <div class="control-row">
+        <div>
+          <div class="control-label">Playback Rate Sync</div>
+          <div class="control-hint">Follows YouTube video speed</div>
+        </div>
+        <select id="rate-select" class="rate-select">
+          <option value="auto" selected>Auto (YouTube)</option>
+          <option value="0.75">0.75x</option>
+          <option value="1">1.0x</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+        </select>
+      </div>
+    </section>
+
+    <footer class="popup-footer">
+      <a href="http://localhost:8000/?v=studio2" target="_blank" rel="noopener noreferrer" class="studio-link">Open Full Studio ↗</a>
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

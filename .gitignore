@@ -1,0 +1,49 @@
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Python bytecode
+__pycache__/
+*.pyc
+*.pyo
+
+# Dataset videos, raw data & heavy binaries
+wlasl/videos/
+wlasl_pkls_cropFalse_defult_shape/
+*.mp4
+*.pkl
+models_smplx_v1_1/
+WLASL_v0.3.json
+data/
+motion_clips/
+
+# Local SQLite caches & journals (keep signs.db < 50MB tracked)
+gloss_cache.db
+*.db-wal
+*.db-shm
+
+# Local API keys & secrets
+api_key.json
+.env
+.env.*
+
+# OS / IDE / Logs
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+*.etl
+
+# Agent & temporary debug artifacts
+.agent/
+.agents/
+.aider-desk/
+.gemini/
+.gsd/
+.tokenade/
+PRD.md
+walkthrough.md
+progress.txt
+/*.png

@@ -1,0 +1,4626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>3D ASL Interpreter Studio</title>
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background:
+      radial-gradient(circle at 12% 16%, rgba(224, 231, 255, 0.78) 0%, transparent 45%),
+      radial-gradient(circle at 86% 18%, rgba(224, 242, 254, 0.80) 0%, transparent 46%),
+      radial-gradient(circle at 42% 88%, rgba(224, 231, 255, 0.48) 0%, transparent 50%),
+      #f8fafc;
+    color: #0f172a;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  }
+  #app { display: flex; flex-direction: column; width: 100vw; height: 100vh; overflow: hidden; }
+  #top-navbar {
+    height: 54px; flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.68);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04), inset 0 -1px 0 rgba(226, 232, 240, 0.75);
+    padding: 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    z-index: 20;
+  }
+  .nav-brand { display: flex; align-items: center; gap: 10px; }
+  .nav-logo {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+    color: #fff; font-size: 13px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.28);
+  }
+  .nav-title { font-size: 15.5px; font-weight: 700; color: #0f172a; letter-spacing: -0.015em; }
+  .nav-right { display: flex; align-items: center; gap: 8px; }
+
+  #workspace { display: flex; flex: 1; min-height: 0; width: 100%; overflow: hidden; }
+  #sidebar {
+    width: 384px; min-width: 348px; max-width: 404px;
+    background: rgba(255, 255, 255, 0.52);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    padding: 14px 15px 16px; display: flex; flex-direction: column; gap: 11px;
+    border-right: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 4px 0 24px rgba(15, 23, 42, 0.04);
+    overflow-y: auto; z-index: 10;
+  }
+  #sidebar > *, .mode-pane > * { flex-shrink: 0; }
+  #sidebar::-webkit-scrollbar { width: 6px; }
+  #sidebar::-webkit-scrollbar-track { background: transparent; }
+  #sidebar::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 3px; }
+
+  body.ext-mode #top-navbar { display: none !important; }
+  body.ext-mode #sidebar { display: none !important; }
+  body.ext-mode #settings-drawer { display: none !important; }
+  body.ext-mode #caption-display {
+    bottom: 8px; left: 50%; transform: translateX(-50%);
+    min-width: 0; width: calc(100vw - 16px); max-width: calc(100vw - 16px);
+    max-height: 36px; padding: 4px 10px; border-radius: 999px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  body.ext-mode .caption-gloss {
+    font-size: 11px; letter-spacing: 0.4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  body.ext-mode .caption-sub { display: none !important; }
+  body.ext-mode #ext-gloss-strip { display: none !important; }
+
+  .header-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .header-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  h1 { font-size: 15.5px; font-weight: 700; color: #0f172a; letter-spacing: -0.01em; }
+  .badge {
+    background: #2563eb; color: #fff; font-size: 10.5px;
+    font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  }
+  .icon-btn {
+    background: rgba(255, 255, 255, 0.72); color: #334155;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    border-radius: 9px; padding: 6px 11px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s; white-space: nowrap;
+  }
+  .icon-btn:hover { background: rgba(255, 255, 255, 0.92); color: #0f172a; border-color: rgba(148, 163, 184, 0.55); }
+  .icon-btn.open { background: #2563eb; border-color: #2563eb; color: #ffffff; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25); }
+  .subheader { font-size: 11.5px; color: #64748b; }
+
+  .mode-tabs {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    background: rgba(241, 245, 249, 0.72);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    padding: 4px; border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+  .mode-tab {
+    background: transparent; color: #64748b; border: none; border-radius: 10px;
+    padding: 6.5px 6px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.18s;
+  }
+  .mode-tab:hover { color: #0f172a; }
+  .mode-tab.active {
+    background: rgba(255, 255, 255, 0.92); color: #2563eb;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+  .mode-pane { display: none; flex-direction: column; gap: 8px; }
+  .mode-pane.active { display: flex; }
+
+  label { display: block; font-size: 11.5px; color: #475569; margin-bottom: 4px; font-weight: 600; }
+  input[type="text"], input[type="password"], textarea {
+    width: 100%; background: rgba(255, 255, 255, 0.72); color: #0f172a;
+    border: 1px solid rgba(203, 213, 225, 0.85); border-radius: 10px;
+    padding: 7.5px 10px; font-size: 12.5px; font-family: inherit;
+    transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+  }
+  textarea { height: 70px; resize: none; }
+  input:focus, textarea:focus {
+    outline: none; border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
+    background: rgba(255, 255, 255, 0.96);
+  }
+
+  .inline-row { display: flex; gap: 6px; align-items: center; }
+  .primary-btn {
+    background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%); color: #ffffff; border: none; border-radius: 10px;
+    padding: 8px 14px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    transition: all 0.15s; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
+  }
+  .primary-btn:hover:not(:disabled) { background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(37, 99, 235, 0.34); }
+  .primary-btn:disabled { background: rgba(226, 232, 240, 0.85); color: #94a3b8; cursor: not-allowed; box-shadow: none; transform: none; }
+
+  .media-box {
+    width: 100%; height: 170px; background: #0f172a;
+    border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden;
+    display: block; position: relative; isolation: isolate;
+  }
+  .media-box iframe, .media-box video, #yt-iframe-host {
+    position: absolute; inset: 0; width: 100% !important; height: 100% !important;
+    border: 0; object-fit: contain; display: block;
+  }
+  .media-placeholder {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; color: #94a3b8; text-align: center; padding: 14px;
+    background: #f1f5f9; color: #64748b;
+  }
+
+  .transport-bar {
+    display: none; flex-direction: column; gap: 4px;
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 8px;
+  }
+  .transport-bar.show { display: flex; }
+  .transport-controls { display: flex; align-items: center; gap: 6px; }
+  .transport-controls input[type="range"] { flex: 1; accent-color: #2563eb; cursor: pointer; }
+  .tiny-select {
+    background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1;
+    border-radius: 6px; padding: 4px 6px; font-size: 11px; font-weight: 600;
+  }
+
+  .file-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  }
+  .file-label {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px;
+    padding: 8px; font-size: 12px; color: #334155; cursor: pointer; text-align: center; font-weight: 500;
+  }
+  .file-label:hover { border-color: #2563eb; color: #1d4ed8; background: #eff6ff; }
+  .file-label input { display: none; }
+
+  .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 2px; }
+  .preset-btn {
+    background: #f8fafc; color: #334155; border: 1px solid #e2e8f0;
+    border-radius: 7px; padding: 6px; font-size: 11.5px; font-weight: 600;
+    cursor: pointer; text-align: center; transition: all 0.15s;
+  }
+  .preset-btn:hover { background: #eff6ff; color: #1d4ed8; border-color: #93c5fd; }
+
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .test-btn {
+    background: #f8fafc; color: #334155; border: 1px solid #cbd5e1;
+    border-radius: 8px; padding: 7px 6px; font-size: 11.5px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .test-btn:hover:not(:disabled) { background: #f1f5f9; border-color: #94a3b8; color: #0f172a; }
+  .test-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .test-btn.active { background: #2563eb !important; border-color: #2563eb !important; color: #fff !important; }
+
+  .card {
+    background: rgba(255, 255, 255, 0.68);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 14px; padding: 12px 13px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; }
+  .card h2 { font-size: 11.5px; font-weight: 700; color: #0f172a; text-transform: uppercase; letter-spacing: 0.06em; }
+  .meta-text { font-size: 11px; color: #64748b; font-variant-numeric: tabular-nums; line-height: 1.3; }
+  .caption-live-box {
+    background: rgba(248, 250, 252, 0.72); border: 1px solid rgba(226, 232, 240, 0.9); border-radius: 9px;
+    padding: 7px 9px; font-size: 12.5px; color: #1e293b; min-height: 34px; line-height: 1.35;
+  }
+  .row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11.5px; padding: 4px 0; border-top: 1px solid rgba(226, 232, 240, 0.65);
+  }
+  .row:first-of-type { border-top: none; }
+  .row .k { color: #64748b; }
+  .row .v { color: #0f172a; font-weight: 600; text-align: right; }
+  .status-ok  { color: #16a34a !important; }
+  .status-bad { color: #dc2626 !important; }
+
+  .gloss-badge-container {
+    display: flex; flex-wrap: wrap; gap: 5px;
+    min-height: 34px; padding: 6px;
+    background: rgba(248, 250, 252, 0.68); border: 1px solid rgba(226, 232, 240, 0.85);
+    border-radius: 9px; margin-top: 6px; align-items: center;
+  }
+  .gloss-empty { font-size: 11.5px; color: #94a3b8; font-style: italic; }
+  .gloss-badge {
+    background: rgba(255, 255, 255, 0.82); color: #334155;
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    font-size: 11px; font-weight: 700; font-family: monospace;
+    padding: 3px 7px; border-radius: 6px;
+    border: 1px solid rgba(203, 213, 225, 0.85); transition: all 0.18s;
+  }
+  .gloss-badge.active {
+    background: #2563eb; color: #ffffff;
+    border-color: #2563eb; transform: scale(1.06);
+    box-shadow: 0 2px 10px rgba(37, 99, 235, 0.38);
+  }
+  .gloss-badge.negated { border-bottom: 2px solid #ef4444; }
+  .gloss-badge.mocap { border-left: 3px solid #16a34a; }
+  .gloss-badge.procedural { border-left: 3px solid #2563eb; }
+  .gloss-badge.fingerspell { border-left: 3px solid #d97706; }
+  .gloss-badge.display { border-left: 3px solid #7c3aed; background: #f5f3ff; color: #5b21b6; border-color: #ddd6fe; }
+
+  #entityDisplayPill {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 60; display: none; align-items: center; gap: 6px;
+    background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(10px);
+    border: 1.5px solid #60a5fa; border-radius: 999px;
+    padding: 6px 16px; font-size: 13px; font-weight: 700; color: #f8fafc;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.28);
+    pointer-events: none; white-space: nowrap; max-width: 82vw;
+    overflow: hidden; text-overflow: ellipsis; opacity: 1;
+  }
+  #entityDisplayPill.show { display: inline-flex; }
+  body.ext-mode #entityDisplayPill {
+    top: 8px; left: 8px; transform: none;
+    padding: 4px 11px; font-size: 11.5px;
+    max-width: calc(100vw - 96px);
+  }
+
+  .cue-strip {
+    max-height: 76px; overflow-y: auto; display: none; flex-direction: column; gap: 3px;
+    margin-top: 5px; padding-right: 2px;
+  }
+  .cue-strip.show { display: flex; }
+  .cue-item {
+    display: flex; gap: 8px; align-items: center; text-align: left;
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;
+    padding: 5px 8px; color: #475569; font-size: 11.5px; cursor: pointer;
+  }
+  .cue-item:hover { border-color: #3b82f6; color: #0f172a; background: #eff6ff; }
+  .cue-item.active { background: #eff6ff; border-color: #2563eb; color: #1d4ed8; font-weight: 600; }
+  .cue-time { font-family: monospace; font-size: 10.5px; color: #2563eb; white-space: nowrap; }
+
+  #settings-drawer {
+    display: none; flex-direction: column; gap: 10px;
+    background: rgba(255, 255, 255, 0.72);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 14px; padding: 12px 13px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  #settings-drawer.open { display: flex; }
+
+  #viewport {
+    flex: 1; height: 100%; position: relative; overflow: hidden;
+    background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.92) 0%, rgba(241, 245, 249, 0.76) 62%, rgba(226, 232, 240, 0.68) 100%);
+  }
+  #canvas3d { display: block; width: 100% !important; height: 100% !important; }
+  #caption-display {
+    position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: rgba(255, 255, 255, 0.74);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    border-radius: 16px; padding: 11px 24px;
+    text-align: center; pointer-events: none;
+    opacity: 0; transition: opacity 0.22s, transform 0.22s;
+    min-width: 280px; max-width: min(640px, 86vw);
+  }
+  #caption-display.show { opacity: 1; }
+  .caption-gloss { font-size: 16.5px; font-weight: 800; color: #1d4ed8; letter-spacing: 1px; }
+  .caption-sub { font-size: 12.5px; font-weight: 500; color: #475569; margin-top: 3px; }
+  #ext-gloss-strip { display: none; justify-content: center; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  body.ext-mode #ext-gloss-strip { display: flex; }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+
+<body>
+<div id="app">
+  <header id="top-navbar">
+    <div class="nav-brand">
+      <div class="nav-logo">ASL</div>
+      <span class="nav-title">ASL Interpreter Studio</span>
+    </div>
+    <div class="nav-right">
+      <button id="settings-toggle-btn" class="icon-btn" type="button" aria-expanded="false">⚙ Settings</button>
+    </div>
+  </header>
+
+  <div id="workspace">
+  <aside id="sidebar">
+    <div id="mode-tabs" class="mode-tabs" role="tablist">
+      <button class="mode-tab active" data-mode="youtube" type="button">YouTube URL</button>
+      <button class="mode-tab" data-mode="video" type="button">Upload Video</button>
+      <button class="mode-tab" data-mode="text" type="button">Text / Mic</button>
+    </div>
+
+    <!-- Mode 1: YouTube URL -->
+    <section id="pane-youtube" class="mode-pane active">
+      <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="inline-row">
+          <input id="yt-url-input" type="text" placeholder="Paste YouTube URL or video ID...">
+          <button id="yt-load-btn" class="primary-btn" type="button" style="white-space:nowrap;">Sync &amp; Load</button>
+        </div>
+        <div id="yt-status" class="meta-text">Enter any captioned YouTube link to sync ASL playback.</div>
+        <div class="media-box" id="yt-player-wrap">
+          <div id="yt-player-slot" class="media-placeholder">YouTube player &amp; transcript cues appear here</div>
+        </div>
+        <div id="yt-transport" class="transport-bar">
+          <div class="transport-controls">
+            <button id="yt-play-btn" class="icon-btn" type="button">▶ Play</button>
+            <input id="yt-scrubber" type="range" min="0" max="100" step="0.05" value="0">
+            <select id="yt-rate" class="tiny-select" title="Playback Speed">
+              <option value="0.75">0.75x</option>
+              <option value="1" selected>1.0x</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mode 2: Local Video Upload -->
+    <section id="pane-video" class="mode-pane">
+      <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="file-row">
+          <label class="file-label">🎬 Upload MP4 / WebM<input id="local-video-file" type="file" accept="video/mp4,video/webm,video/*"></label>
+          <label class="file-label">💬 Add .SRT / .VTT<input id="local-sub-file" type="file" accept=".vtt,.srt,text/vtt,text/plain"></label>
+        </div>
+        <div class="media-box" id="local-video-wrap">
+          <video id="local-video" controls playsinline style="display:none;"></video>
+          <div id="local-video-placeholder" class="media-placeholder">Upload a local video and .srt/.vtt captions</div>
+        </div>
+        <div class="inline-row">
+          <input id="local-sub-paste" type="text" placeholder="Optional: paste quick timed/spoken text or load .vtt above">
+          <button id="local-sub-apply" class="icon-btn" type="button">Apply</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mode 3: Text / Mic -->
+    <section id="pane-text" class="mode-pane">
+      <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+        <div>
+          <label for="text-input">English Sentence or Speech</label>
+          <textarea id="text-input" placeholder="Type a sentence or use Mic...">Hello, my name is Aryan</textarea>
+          <div class="preset-grid">
+            <button class="preset-btn" data-text="Hello, my name is Aryan" type="button">Aryan Name</button>
+            <button class="preset-btn" data-text="I want to help you please" type="button">Want Help You</button>
+            <button class="preset-btn" data-text="Where is the hospital?" type="button">Hospital?</button>
+            <button class="preset-btn" data-text="Do you want help?" type="button">Want Help?</button>
+          </div>
+        </div>
+        <div class="inline-row">
+          <button id="translate-btn" class="primary-btn" style="flex:1;" disabled>Translate &amp; Sign</button>
+          <button id="mic-btn" class="icon-btn" type="button" title="Voice Input (Web Speech)">🎙 Mic</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Sync HUD -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Live Sync HUD</h2>
+        <span id="sync-clock" class="meta-text">00:00.0 • 1.0x • Idle</span>
+      </div>
+      <div id="live-caption-line" class="caption-live-box">Ready for YouTube, video upload, or text input.</div>
+      <div id="cue-strip" class="cue-strip"></div>
+      <div id="glossBadges" class="gloss-badge-container">
+        <span class="gloss-empty">ASL gloss pills highlight live as cues play.</span>
+      </div>
+      <div class="row" style="margin-top: 6px;">
+        <span class="k">Active Sign</span>
+        <span class="v" id="statActiveSign">Idle</span>
+      </div>
+      <div class="row">
+        <span class="k">Motion Source / Cache</span>
+        <span class="v" id="statSignSource">None</span>
+      </div>
+      <div class="row">
+        <span class="k">Lookahead Pre-Translate</span>
+        <span class="v" id="cue-progress">0 / 0 ready</span>
+      </div>
+    </div>
+
+    <!-- Collapsible Settings & Debug Drawer -->
+    <div id="settings-drawer">
+      <div class="card-head" style="margin-bottom:0;">
+        <h2>Settings &amp; Debug</h2>
+        <span id="settings-ai-status" class="meta-text">Offline Rule Fallback</span>
+      </div>
+      <div>
+        <label for="gemini-key-input">Gemini API Key (AIza...)</label>
+        <div class="inline-row">
+          <input id="gemini-key-input" type="password" placeholder="AIza...">
+          <button id="save-key-btn" class="icon-btn" type="button">Save</button>
+          <button id="clear-key-btn" class="icon-btn" type="button">Clear</button>
+        </div>
+      </div>
+      <div>
+        <label>Diagnostic Rig Poses</label>
+        <div class="btn-grid">
+          <button class="test-btn" id="btnFist"  type="button" disabled>Test Fist</button>
+          <button class="test-btn" id="btnPoint" type="button" disabled>Test Point</button>
+          <button class="test-btn" id="btnOpen"  type="button" disabled>Test Open Palm</button>
+          <button class="test-btn" id="btnRest"  type="button" disabled>Reset Rest Pose</button>
+        </div>
+      </div>
+      <div style="border-top:1px solid #e2e8f0; padding-top:6px;">
+        <div class="row"><span class="k">Avatar Rig</span><span class="v">Humanoid 3D (Two-Bone IK)</span></div>
+        <div class="row"><span class="k">Motion Sequence</span><span class="v" id="sequence-display">Idle</span></div>
+        <div class="row"><span class="k">Engine Status</span><span class="v status-bad" id="statEngine">Loading...</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <main id="viewport">
+    <canvas id="canvas3d"></canvas>
+    <div id="entityDisplayPill" role="status" aria-live="polite"></div>
+    <div id="caption-display">
+      <div id="captionGloss" class="caption-gloss"></div>
+      <div id="captionSub" class="caption-sub"></div>
+      <div id="ext-gloss-strip"></div>
+    </div>
+  </main>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls }   from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader }      from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+window.THREE = THREE;  // expose for console axis-testing
+
+/* ================================================================
+   0. CONFIG
+   ================================================================ */
+const MODEL_URL     = 'avatar.vrm';
+const TARGET_HEIGHT = 1.75;
+const CURL_MAX      = [1.45, 1.55, 1.05];
+const THUMB_SCALE   = 0.75;
+const MOCAP_BASE    = './motion_clips/';
+const BASIS_EPS_SQ  = 0.04;
+const QUAT_DOT_EPS  = 1e-6;
+
+const URL_PARAMS = new URLSearchParams(window.location.search);
+const IS_EXT_MODE = URL_PARAMS.get('mode') === 'extension';
+if (IS_EXT_MODE) document.body.classList.add('ext-mode');
+
+const $ = (id) => document.getElementById(id);
+
+const ui = {
+  btn:        $('translate-btn'),
+  input:      $('text-input'),
+  sequence:   $('sequence-display'),
+  engine:     $('statEngine'),
+  caption:    $('caption-display'),
+  activeSign: $('statActiveSign'),
+  signSource: $('statSignSource'),
+  badges:     $('glossBadges'),
+  extBadges:  $('ext-gloss-strip'),
+  liveCaption:$('live-caption-line'),
+  syncClock:  $('sync-clock'),
+  cueProgress:$('cue-progress'),
+  cueStrip:   $('cue-strip'),
+  settingsAi: $('settings-ai-status'),
+  settingsBtn:$('settings-toggle-btn'),
+  settingsDrw:$('settings-drawer'),
+  geminiKey:  $('gemini-key-input'),
+  saveKey:    $('save-key-btn'),
+  clearKey:   $('clear-key-btn'),
+  ytUrl:      $('yt-url-input'),
+  ytLoad:     $('yt-load-btn'),
+  ytStatus:   $('yt-status'),
+  ytWrap:     $('yt-player-wrap'),
+  ytTransport:$('yt-transport'),
+  ytPlay:     $('yt-play-btn'),
+  ytScrubber: $('yt-scrubber'),
+  ytRate:     $('yt-rate'),
+  vidFile:    $('local-video-file'),
+  subFile:    $('local-sub-file'),
+  localVideo: $('local-video'),
+  vidHolder:  $('local-video-placeholder'),
+  subPaste:   $('local-sub-paste'),
+  subApply:   $('local-sub-apply'),
+  micBtn:     $('mic-btn'),
+  tests: {
+    fist:  $('btnFist'),
+    point: $('btnPoint'),
+    open:  $('btnOpen'),
+    rest:  $('btnRest')
+  }
+};
+
+function setCaption(glossText, activeDetail) {
+  const elGloss = $('captionGloss');
+  const elSub   = $('captionSub');
+  if (elGloss) elGloss.textContent = glossText ? `GLOSS: [ ${glossText} ]` : '';
+  if (elSub)   elSub.textContent   = activeDetail || '';
+  ui.caption.classList.toggle('show', !!(glossText || activeDetail));
+  if (!glossText && !activeDetail) {
+    const spotEl = $('entityDisplayPill');
+    if (spotEl) {
+      spotEl.textContent = '';
+      spotEl.classList.remove('show');
+    }
+  }
+}
+
+/* ================================================================
+   1. SCENE / CAMERA / LIGHTS / RENDERER
+   ================================================================ */
+const canvas   = $('canvas3d');
+const viewport = $('viewport');
+
+let renderer = null;
+let envRT = null;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.96;
+  renderer.shadowMap.enabled = false;
+} catch (err) {
+  console.warn('WebGL unavailable, falling back to 2D mode:', err);
+}
+
+const scene = new THREE.Scene();
+scene.background = null;
+
+// Studio IBL via PMREM + RoomEnvironment
+if (renderer) {
+  const pmremGenerator = new THREE.PMREMGenerator(renderer);
+  const roomEnv = new RoomEnvironment(renderer);
+  envRT = pmremGenerator.fromScene(roomEnv, 0.04);
+  scene.environment = envRT.texture;
+  roomEnv.dispose();
+  pmremGenerator.dispose();
+}
+
+// Balanced Bright Studio 3-Point + Rim Lighting (Zero Shadow Acne)
+scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.78));
+
+const keyLight = new THREE.DirectionalLight(0xfff8f0, 1.55);
+keyLight.position.set(1.45, 2.25, 2.1);
+keyLight.target.position.set(0, 1.33, 0);
+keyLight.castShadow = false;
+scene.add(keyLight);
+scene.add(keyLight.target);
+
+const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.35);
+fillLight.position.set(-1.8, 1.4, 2.0);
+scene.add(fillLight);
+
+const rimLight = new THREE.DirectionalLight(0x94a3b8, 0.85);
+rimLight.position.set(-0.4, 2.2, -2.2);
+scene.add(rimLight);
+
+const BASE_CAM_Z = 1.62;
+const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 100);
+camera.position.set(0, 1.36, BASE_CAM_Z);
+
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(0, 1.33, 0);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.minDistance = 0.95; controls.maxDistance = 3.6;
+controls.update();
+
+let userManualOrbit = false;
+controls.addEventListener('start', () => { userManualOrbit = true; });
+
+function resize() {
+  const w = Math.max(viewport.clientWidth, 240);
+  const h = Math.max(viewport.clientHeight, 240);
+  const aspect = w / h;
+  if (renderer) renderer.setSize(w, h, true);
+  camera.aspect = aspect;
+  if (!userManualOrbit) {
+    const zFit = IS_EXT_MODE
+      ? BASE_CAM_Z * Math.max(1.06, 0.72 / Math.max(0.45, aspect))
+      : BASE_CAM_Z * Math.max(1, 0.64 / Math.max(0.45, aspect));
+    const yShift = Math.max(0, zFit - BASE_CAM_Z) * 0.22 + (IS_EXT_MODE ? 0.045 : 0);
+    camera.position.set(0, 1.36 + yShift, zFit);
+    controls.target.set(0, 1.33 + yShift, 0);
+    controls.update();
+  }
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(viewport);
+resize();
+
+/* ================================================================
+   2. BONE CLASSIFICATION
+   ================================================================ */
+function sideOf(rawName) {
+  const n = rawName.toLowerCase();
+  if (/right/.test(n)) return 'R';
+  if (/left/.test(n))  return 'L';
+  const tokens = n.split(/[^a-z0-9]+/);
+  if (tokens.includes('r')) return 'R';
+  if (tokens.includes('l')) return 'L';
+  const m = n.match(/bip\d+([lr])(?=upper|fore|hand|finger|thumb|index|middle|ring|pinky)/);
+  return m ? m[1].toUpperCase() : null;
+}
+
+function classifyBone(rawName) {
+  const compact = rawName.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (/nub|end|tip|roll|toe|foot|leg|thigh|calf|pelvis|spine|neck|head|armature/.test(compact)) return null;
+  const side = sideOf(rawName);
+  if (!side) return null;
+
+  if (/twist/.test(compact)) {
+    if (/forearm|lowerarm|lowarm/.test(compact)) return { side, part: 'foreTwist' };
+    return null;
+  }
+
+  let m = compact.match(/finger(\d)(\d)?/);
+  if (m) {
+    const finger = parseInt(m[1], 10);
+    const joint  = m[2] ? parseInt(m[2], 10) : 0;
+    if (finger > 4 || joint > 2) return null;
+    return { side, part: 'finger', finger, joint };
+  }
+  m = compact.match(/(thumb|index|middle|ring|pinky|pinkie|little)(\d+)?/);
+  if (m) {
+    const finger = { thumb: 0, index: 1, middle: 2, ring: 3, pinky: 4, pinkie: 4, little: 4 }[m[1]];
+    const joint  = m[2] ? parseInt(m[2], 10) - 1 : 0;
+    if (joint < 0 || joint > 2) return null;
+    return { side, part: 'finger', finger, joint };
+  }
+  if (/clavicle|shoulder/.test(compact))        return { side, part: 'shoulder' };
+  if (/forearm|lowerarm|lowarm/.test(compact)) return { side, part: 'fore' };
+  if (/hand|wrist/.test(compact))              return { side, part: 'hand' };
+  if (/upperarm|uparm|arm/.test(compact))      return { side, part: 'upper' };
+  return null;
+}
+
+const newSideRig = () => ({
+  shoulder: null, upper: null, fore: null, foreTwist: null, hand: null,
+  palmNormal: null,
+  fingers: [[null,null,null],[null,null,null],[null,null,null],[null,null,null],[null,null,null]],
+});
+const rig = { R: newSideRig(), L: newSideRig() };
+const bodyRig = {
+  hip: null, spine1: null, spine2: null, spine3: null,
+  neck: null, head: null,
+  eyeL: null, eyeR: null, eyelidL: null, eyelidR: null,
+  eyebrowL: null, eyebrowR: null, jaw: null, mouthL: null, mouthR: null,
+};
+
+let model = null;
+let allBones = [];
+let DRIVEN_BONES = [];
+const deformSet = new Set();
+
+const frame = {
+  right:   new THREE.Vector3( 1, 0, 0),
+  up:      new THREE.Vector3( 0, 1, 0),
+  forward: new THREE.Vector3( 0, 0, 1),
+};
+
+const worldPos = (b) => b.getWorldPosition(new THREE.Vector3());
+
+function collectBones(root) {
+  root.traverse((o) => {
+    if (o.isSkinnedMesh && o.skeleton) o.skeleton.bones.forEach((b) => deformSet.add(b));
+  });
+  const sceneBones = [];
+  root.traverse((o) => { if (o.isBone && !deformSet.has(o)) sceneBones.push(o); });
+  allBones = [...deformSet, ...sceneBones];
+
+  root.updateMatrixWorld(true);
+  for (const b of allBones) {
+    b.userData.baseQuat   = b.quaternion.clone();
+    b.userData.bindWorldQ = b.getWorldQuaternion(new THREE.Quaternion());
+  }
+
+  for (const b of allBones) {
+    const c = classifyBone(b.name);
+    if (!c || !b.parent) continue;
+    const r = rig[c.side];
+    if (c.part === 'finger') {
+      if (!r.fingers[c.finger][c.joint]) r.fingers[c.finger][c.joint] = b;
+    } else if (!r[c.part]) {
+      r[c.part] = b;
+    }
+  }
+}
+
+function rebuildFingersFromHierarchy(side) {
+  const r = rig[side];
+  if (!r.hand) return;
+  const boneSet = new Set(allBones);
+  const isJoint = (o) => boneSet.has(o) && !/nub|end|tip/i.test(o.name);
+  const chains = [];
+  for (const child of r.hand.children) {
+    if (!isJoint(child)) continue;
+    const chain = [];
+    let cur = child;
+    while (cur && chain.length < 3) {
+      chain.push(cur);
+      cur = cur.children.find(isJoint);
+    }
+    if (chain.length >= 2) chains.push(chain);
+  }
+  if (chains.length < 5) return;
+  const wristPos = worldPos(r.hand);
+  const firstPos = (c) => worldPos(c[0]);
+  chains.sort((a, b) => firstPos(a).distanceTo(wristPos) - firstPos(b).distanceTo(wristPos));
+  const thumb = chains[0];
+  const rest  = chains.slice(1).sort((a, b) =>
+    firstPos(a).distanceTo(firstPos(thumb)) - firstPos(b).distanceTo(firstPos(thumb)));
+  const ordered = [thumb, ...rest].slice(0, 5);
+  for (let f = 0; f < 5; f++) {
+    r.fingers[f] = [ordered[f][0] || null, ordered[f][1] || null, ordered[f][2] || null];
+  }
+}
+
+function boneDirection(bone, preferredChild) {
+  if (!bone) return null;
+  const p = worldPos(bone);
+  if (preferredChild && preferredChild.isBone) {
+    const d = worldPos(preferredChild).sub(p);
+    if (d.lengthSq() > 1e-12) return d.normalize();
+  }
+  const kids = bone.children.filter((c) => c.isBone);
+  if (kids.length) {
+    const sum = new THREE.Vector3();
+    for (const c of kids) sum.add(worldPos(c).sub(p));
+    if (sum.lengthSq() > 1e-12) return sum.normalize();
+  }
+  const parent = bone.parent;
+  if (parent && parent.isBone) {
+    const d = p.clone().sub(worldPos(parent));
+    if (d.lengthSq() > 1e-12) return d.normalize();
+  }
+  return new THREE.Vector3(0, 1, 0).applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion())).normalize();
+}
+
+function rawPalmNormal(r, side) {
+  if (!r.hand) return new THREE.Vector3(0, -1, 0);
+  const wrist = worldPos(r.hand);
+  const P = (f, j) => (r.fingers[f][j] ? worldPos(r.fingers[f][j]) : null);
+  const idx = P(1, 0), mid = P(2, 0), pky = P(4, 0);
+  const sideDir   = (idx && pky) ? idx.clone().sub(pky) : null;
+  const fingerDir = mid ? mid.clone().sub(wrist) : null;
+  if (!sideDir || !fingerDir) return new THREE.Vector3(0, -1, 0);
+  const n = new THREE.Vector3().crossVectors(sideDir, fingerDir);
+  if (n.lengthSq() < 1e-10) return new THREE.Vector3(0, -1, 0);
+  n.normalize();
+  if (side === 'L') n.negate();
+  return n;
+}
+
+function buildCurlAxes(side) {
+  const r = rig[side];
+  const wristPos = r.hand ? worldPos(r.hand) : null;
+  const palmN = r.palmNormal;
+  if (!wristPos || !palmN) return;
+
+  const idx0 = r.fingers[1] && r.fingers[1][0] ? worldPos(r.fingers[1][0]) : null;
+  const pky0 = r.fingers[4] && r.fingers[4][0] ? worldPos(r.fingers[4][0]) : null;
+  const across = (idx0 && pky0) ? pky0.clone().sub(idx0).normalize() : null;
+
+  for (let f = 0; f < 5; f++) {
+    const prox = r.fingers[f][0];
+    const dist = r.fingers[f][2] || r.fingers[f][1];
+    if (!prox || !dist) continue;
+
+    const dirW = worldPos(dist).sub(worldPos(prox));
+    if (dirW.lengthSq() < 1e-12) continue;
+    dirW.normalize();
+
+    if (f === 0 && across) {
+      // Thumb: CMC (j=0) drops palm-ward & across to clear index; MCP/IP (j=1,2) fold across front of curled fingers.
+      const dirCmc = palmN.clone().multiplyScalar(0.85).addScaledVector(across, 0.52).normalize();
+      const dirMcp = palmN.clone().multiplyScalar(0.22).addScaledVector(across, 0.975).normalize();
+      const axCmc  = new THREE.Vector3().crossVectors(dirW, dirCmc);
+      const axMcp  = new THREE.Vector3().crossVectors(dirW, dirMcp);
+      if (axCmc.lengthSq() < 1e-10 || axMcp.lengthSq() < 1e-10) continue;
+      axCmc.normalize();
+      axMcp.normalize();
+      for (let j = 0; j < 3; j++) {
+        const b = r.fingers[0][j];
+        if (!b) continue;
+        const axW = (j === 0) ? axCmc : axMcp;
+        b.userData.curlAxis = axW.clone()
+          .applyQuaternion(b.userData.bindWorldQ.clone().invert())
+          .normalize();
+      }
+      continue;
+    }
+
+    // 4 fingers: true knuckle hinge axis is perpendicular to finger direction and palm normal.
+    const axisW = new THREE.Vector3().crossVectors(dirW, palmN);
+    if (axisW.lengthSq() < 1e-10) continue;
+    axisW.normalize();
+
+    for (let j = 0; j < 3; j++) {
+      const b = r.fingers[f][j];
+      if (!b) continue;
+      b.userData.curlAxis = axisW.clone()
+        .applyQuaternion(b.userData.bindWorldQ.clone().invert())
+        .normalize();
+      if (j === 0) {
+        b.userData.spreadAxis = palmN.clone()
+          .applyQuaternion(b.userData.bindWorldQ.clone().invert())
+          .normalize();
+      }
+    }
+  }
+}
+
+function calibrateFingerCurl(side) {
+  const r = rig[side];
+  if (!r.hand) return;
+  const wristPos = worldPos(r.hand);
+  const palmN = r.palmNormal;
+  const idx0 = r.fingers[1] && r.fingers[1][0] ? worldPos(r.fingers[1][0]) : null;
+  const pky0 = r.fingers[4] && r.fingers[4][0] ? worldPos(r.fingers[4][0]) : null;
+  const across = (idx0 && pky0) ? pky0.clone().sub(idx0).normalize() : null;
+  const thumbCheck = across
+    ? palmN.clone().multiplyScalar(0.50).addScaledVector(across, 0.86).normalize()
+    : palmN;
+
+  const _q = new THREE.Quaternion();
+  for (let f = 0; f < 5; f++) {
+    const bones = r.fingers[f];
+    if (!bones[0] || !bones[2]) continue;
+    const saved = bones.map((b) => (b ? b.quaternion.clone() : null));
+    model.updateMatrixWorld(true);
+    const tipRest = worldPos(bones[2]).sub(wristPos);
+    for (let j = 0; j < 3; j++) {
+      const b = bones[j];
+      if (!b || !b.userData.curlAxis) continue;
+      _q.setFromAxisAngle(b.userData.curlAxis, 0.5);
+      b.quaternion.copy(b.userData.baseQuat).multiply(_q);
+    }
+    model.updateMatrixWorld(true);
+    const tipPos = worldPos(bones[2]).sub(wristPos);
+    const checkDir = (f === 0) ? thumbCheck : palmN;
+    const along = tipPos.clone().sub(tipRest).dot(checkDir);
+    if (along < 0) {
+      for (let j = 0; j < 3; j++) {
+        const b = bones[j];
+        if (b && b.userData.curlAxis) b.userData.curlAxis.negate();
+      }
+    }
+    for (let j = 0; j < 3; j++) if (bones[j] && saved[j]) bones[j].quaternion.copy(saved[j]);
+    model.updateMatrixWorld(true);
+
+    // Self-calibrate MCP abduction (spreadAxis): positive angle moves finger toward pinky (+across).
+    if (f >= 1 && bones[0] && bones[0].userData.spreadAxis && across) {
+      _q.setFromAxisAngle(bones[0].userData.spreadAxis, 0.25);
+      bones[0].quaternion.copy(bones[0].userData.baseQuat).multiply(_q);
+      model.updateMatrixWorld(true);
+      const tipSpread = worldPos(bones[2]).sub(wristPos);
+      if (tipSpread.sub(tipRest).dot(across) < 0) {
+        bones[0].userData.spreadAxis.negate();
+      }
+      if (saved[0]) bones[0].quaternion.copy(saved[0]);
+      model.updateMatrixWorld(true);
+    }
+  }
+}
+
+function recomputePalmNormal(side) {
+  const r = rig[side];
+  if (!r.hand) return;
+  const accum = new THREE.Vector3();
+  for (let f = 1; f < 5; f++) {
+    const prox = r.fingers[f][0];
+    const dist = r.fingers[f][2] || r.fingers[f][1];
+    if (!prox || !dist || !prox.userData.curlAxis) continue;
+    model.updateMatrixWorld(true);
+    const dirW = worldPos(dist).sub(worldPos(prox));
+    if (dirW.lengthSq() < 1e-12) continue;
+    dirW.normalize();
+    const axisW = prox.userData.curlAxis.clone().applyQuaternion(prox.userData.bindWorldQ);
+    const nW = new THREE.Vector3().crossVectors(axisW, dirW);
+    if (nW.lengthSq() > 1e-10) accum.add(nW.normalize());
+  }
+  if (accum.lengthSq() < 1e-8) return;
+  r.palmNormal.copy(accum.normalize());
+}
+
+function measureCharacterFrame() {
+  if (rig.R.upper && rig.L.upper) {
+    const right = worldPos(rig.R.upper).sub(worldPos(rig.L.upper));
+    right.y = 0;
+    if (right.lengthSq() > 1e-8) frame.right.copy(right.normalize());
+  }
+  frame.forward.crossVectors(frame.up, frame.right).normalize();
+}
+
+function prepareRig() {
+  model.updateMatrixWorld(true);
+  for (const side of ['R', 'L']) {
+    const r = rig[side];
+    const chain = [r.shoulder, r.upper, r.fore, r.foreTwist, r.hand, ...r.fingers.flat()].filter(Boolean);
+    for (const b of chain) {
+      b.userData.baseQuat   = b.quaternion.clone();
+      b.userData.bindWorldQ = b.getWorldQuaternion(new THREE.Quaternion());
+    }
+    if (r.shoulder) {
+      const wqInv = r.shoulder.userData.bindWorldQ.clone().invert();
+      r.shoulder.userData.axElev = new THREE.Vector3(0, 0, side === 'L' ? 1 : -1).applyQuaternion(wqInv).normalize();
+      r.shoulder.userData.axFwd  = new THREE.Vector3(0, side === 'L' ? -1 : 1, 0).applyQuaternion(wqInv).normalize();
+    }
+    if (r.upper) r.upper.userData.bindDir = boneDirection(r.upper, r.fore);
+    if (r.fore)  r.fore.userData.bindDir  = boneDirection(r.fore, r.hand);
+    if (r.hand)  r.hand.userData.bindDir  = boneDirection(r.hand, r.fingers[2][0] || null);
+    r.L1 = (r.upper && r.fore) ? worldPos(r.fore).distanceTo(worldPos(r.upper)) : 0.285;
+    r.L2 = (r.fore && r.hand)  ? worldPos(r.hand).distanceTo(worldPos(r.fore))  : 0.225;
+    r.shoulderBindWPos = r.shoulder ? worldPos(r.shoulder) : (r.upper ? worldPos(r.upper) : new THREE.Vector3());
+    r.upperBindOffsetW = (r.shoulder && r.upper) ? worldPos(r.upper).sub(r.shoulderBindWPos) : new THREE.Vector3();
+    if (r.foreTwist && r.fore && r.fore.userData.bindDir) {
+      const ftInv = r.foreTwist.userData.bindWorldQ.clone().invert();
+      r.foreTwist.userData.twistAxis = r.fore.userData.bindDir.clone().applyQuaternion(ftInv).normalize();
+    }
+  }
+  for (const side of ['R', 'L']) {
+    rig[side].palmNormal = rawPalmNormal(rig[side], side);
+    buildCurlAxes(side);
+  }
+  for (const side of ['R', 'L']) calibrateFingerCurl(side);
+  for (const side of ['R', 'L']) recomputePalmNormal(side);
+  for (const side of ['R', 'L']) {
+    const r = rig[side];
+    if (r.fore && r.fore.userData.bindDir) {
+      const d = r.fore.userData.bindDir;
+      const refN = r.palmNormal.clone();
+      refN.addScaledVector(d, -refN.dot(d));
+      if (refN.lengthSq() > 1e-10) r.fore.userData.bindRefNormal = refN.normalize();
+    }
+  }
+  measureCharacterFrame();
+  // Startup IK-plane sign guardrail: n = normalize(d_hat x (-forward)) matches T-pose bendBindNormal (dot > 0.9)
+  const backPole = frame.forward.clone().negate().normalize();
+  for (const side of ['R', 'L']) {
+    const r = rig[side];
+    const dBind = (r.upper && r.upper.userData.bindDir) ? r.upper.userData.bindDir : new THREE.Vector3(side === 'R' ? -1 : 1, 0, 0);
+    const nCheck = new THREE.Vector3().crossVectors(dBind, backPole);
+    if (nCheck.lengthSq() < 1e-8) nCheck.set(0, side === 'R' ? -1 : 1, 0);
+    nCheck.normalize();
+    const expectedUp = new THREE.Vector3(0, side === 'R' ? -1 : 1, 0);
+    if (nCheck.dot(expectedUp) < 0.9) nCheck.negate();
+    r.bendBindNormal = nCheck;
+  }
+  DRIVEN_BONES = [];
+  for (const side of ['R', 'L']) {
+    const r = rig[side];
+    if (r.shoulder)  DRIVEN_BONES.push(r.shoulder);
+    if (r.upper)     DRIVEN_BONES.push(r.upper);
+    if (r.fore)      DRIVEN_BONES.push(r.fore);
+    if (r.foreTwist) DRIVEN_BONES.push(r.foreTwist);
+    if (r.hand)      DRIVEN_BONES.push(r.hand);
+    for (const b of r.fingers.flat()) if (b) DRIVEN_BONES.push(b);
+  }
+  BLEND_POOL.clear();
+  for (const b of DRIVEN_BONES) BLEND_POOL.set(b, new THREE.Quaternion());
+  initBodyAndFaceRig();
+}
+const BLEND_POOL = new Map();
+const _scratchQ = new THREE.Quaternion();
+
+/* ================================================================
+   3. RETARGETING MATH
+   ================================================================ */
+function quatFromTo(from, to, out, prevQuat) {
+  const d = from.dot(to);
+  if (d > 1 - QUAT_DOT_EPS) return out.identity();
+  if (d < -1 + QUAT_DOT_EPS) {
+    let axis = null;
+    if (prevQuat) {
+      const w = Math.max(-1, Math.min(1, prevQuat.w));
+      const sinHalf = Math.sqrt(Math.max(0, 1 - w * w));
+      if (sinHalf > 1e-6) {
+        axis = new THREE.Vector3(prevQuat.x / sinHalf, prevQuat.y / sinHalf, prevQuat.z / sinHalf);
+        axis.addScaledVector(from, -axis.dot(from));
+        if (axis.lengthSq() < 1e-8) axis = null;
+      }
+    }
+    if (!axis) {
+      const helper = Math.abs(from.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+      axis = new THREE.Vector3().crossVectors(from, helper);
+    }
+    axis.normalize();
+    return out.setFromAxisAngle(axis, Math.PI);
+  }
+  const c = new THREE.Vector3().crossVectors(from, to);
+  out.set(c.x, c.y, c.z, 1 + d);
+  return out.normalize();
+}
+
+function basisFrom(fwd, nrm, out, prevBasis) {
+  const f = fwd.clone();
+  if (f.lengthSq() < 1e-12) return out.identity();
+  f.normalize();
+  const n = nrm.clone();
+  n.addScaledVector(f, -n.dot(f));
+  const lenSq = n.lengthSq();
+
+  if (prevBasis && lenSq < 0.25) {
+    const prevN = new THREE.Vector3().setFromMatrixColumn(prevBasis, 2);
+    prevN.addScaledVector(f, -prevN.dot(f));
+    if (prevN.lengthSq() > 1e-4) {
+      prevN.normalize();
+      if (lenSq < BASIS_EPS_SQ) {
+        n.copy(prevN);
+      } else {
+        n.normalize();
+        const t = Math.max(0, Math.min(1, (0.25 - lenSq) / (0.25 - BASIS_EPS_SQ)));
+        const blend = t * t * (3 - 2 * t);
+        if (n.dot(prevN) < 0) prevN.negate();
+        n.lerp(prevN, blend);
+      }
+    }
+  }
+
+  if (n.lengthSq() < BASIS_EPS_SQ) {
+    const helper = Math.abs(f.y) > 0.85 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+    n.copy(helper).addScaledVector(f, -helper.dot(f));
+  }
+  n.normalize();
+  const s = new THREE.Vector3().crossVectors(f, n).normalize();
+  return out.makeBasis(s, f, n);
+}
+
+function desiredWorld(node, desired) {
+  if (!node) return new THREE.Quaternion();
+  if (desired.has(node)) return desired.get(node);
+  const p = node.parent;
+  let q;
+  if (node.userData && node.userData.baseQuat && p && p.isBone) {
+    q = desiredWorld(p, desired).clone().multiply(node.userData.baseQuat);
+  } else if (node.userData && node.userData.bindWorldQ) {
+    q = node.userData.bindWorldQ.clone();
+  } else {
+    q = node.getWorldQuaternion(new THREE.Quaternion());
+  }
+  desired.set(node, q);
+  return q;
+}
+
+function setBoneWorld(bone, wDes, desired) {
+  desired.set(bone, wDes);
+  const wPar = desiredWorld(bone.parent, desired);
+  bone.quaternion.copy(wPar).invert().multiply(wDes);
+}
+
+function aimBone(bone, dirWorld, desired, prevQuat) {
+  if (!bone || !bone.userData.bindDir) return null;
+  const swing = quatFromTo(bone.userData.bindDir, dirWorld, new THREE.Quaternion(), prevQuat);
+  const wDes  = swing.clone().multiply(bone.userData.bindWorldQ.clone());
+  setBoneWorld(bone, wDes, desired);
+  return swing;
+}
+
+const _m0 = new THREE.Matrix4();
+const _m1 = new THREE.Matrix4();
+function aimBoneWithNormal(bone, dirWorld, bindNormal, targetNormal, desired, prevBasis) {
+  if (!bone || !bone.userData.bindDir || !bindNormal) {
+    aimBone(bone, dirWorld, desired, null);
+    return null;
+  }
+  basisFrom(bone.userData.bindDir, bindNormal, _m0, null);
+  basisFrom(dirWorld, targetNormal, _m1, prevBasis || null);
+  const R = new THREE.Matrix4().multiplyMatrices(_m1, _m0.clone().invert());
+  const q = new THREE.Quaternion().setFromRotationMatrix(R);
+  const wDes = q.multiply(bone.userData.bindWorldQ.clone());
+  setBoneWorld(bone, wDes, desired);
+  return _m1.clone();
+}
+
+const _ikM0 = new THREE.Matrix4();
+const _ikM1 = new THREE.Matrix4();
+const _ikR  = new THREE.Matrix4();
+const _ikQ  = new THREE.Quaternion();
+function aimBoneIK(bone, dirWorld, bindPlaneNormal, ikPlaneNormal, desired, prevWorldQ) {
+  if (!bone || !bone.userData.bindDir || !bindPlaneNormal) {
+    aimBone(bone, dirWorld, desired, null);
+    return null;
+  }
+  basisFrom(bone.userData.bindDir, bindPlaneNormal, _ikM0, null);
+  basisFrom(dirWorld, ikPlaneNormal, _ikM1, null);
+  _ikR.multiplyMatrices(_ikM1, _ikM0.clone().invert());
+  _ikQ.setFromRotationMatrix(_ikR);
+  const wDes = _ikQ.clone().multiply(bone.userData.bindWorldQ);
+  if (prevWorldQ && wDes.dot(prevWorldQ) < 0) {
+    wDes.set(-wDes.x, -wDes.y, -wDes.z, -wDes.w);
+  }
+  setBoneWorld(bone, wDes, desired);
+  return wDes;
+}
+
+/* ================================================================
+   4. POSE BAKING
+   ================================================================ */
+const toV3 = (v) => {
+  if (!v) return new THREE.Vector3(0, 0, 1);
+  if (v instanceof THREE.Vector3) return v.clone().normalize();
+  return new THREE.Vector3(v[0] || 0, v[1] || 0, v[2] || 0).normalize();
+};
+const A = (u, f, h, palm, curl) => ({
+  u: toV3(u), f: toV3(f), h: toV3(h), palm: toV3(palm), curl: curl.slice()
+});
+const mirrorArm = (a) => ({
+  u: new THREE.Vector3(-a.u.x, a.u.y, a.u.z),
+  f: new THREE.Vector3(-a.f.x, a.f.y, a.f.z),
+  h: new THREE.Vector3(-a.h.x, a.h.y, a.h.z),
+  palm: new THREE.Vector3(-a.palm.x, a.palm.y, a.palm.z),
+  curl: a.curl.slice(),
+});
+const sym = (u, f, h, palm, curl) => { const R = A(u, f, h, palm, curl); return { R, L: mirrorArm(R) }; };
+const POSE_INACTIVE_L = A([-0.10, -0.97, 0.22], [0.14, -0.82, 0.55], [0.16, -0.80, 0.58], [0.90, 0.10, 0.42], [0.35, 0.40, 0.46, 0.52, 0.58]);
+const oneHand = (rightArm) => ({ R: rightArm, L: POSE_INACTIVE_L });
+const rOnly = (u, f, h, palm, curl) => ({ R: A(u, f, h, palm, curl), L: POSE_INACTIVE_L });
+
+const _curlQ_bake = new THREE.Quaternion();
+const _splayQ_bake = new THREE.Quaternion();
+const _ikDiff = new THREE.Vector3();
+const _ikGrav = new THREE.Vector3();
+const _ikHint = new THREE.Vector3();
+const _ikPole = new THREE.Vector3();
+const _ikCross = new THREE.Vector3();
+const _ikN = new THREE.Vector3();
+const _ikB = new THREE.Vector3();
+
+function solveTwoBoneIK(side, r, S, W, uW, fW, charToWorld) {
+  const L1 = r.L1 || 0.285;
+  const L2 = r.L2 || 0.225;
+
+  // Soft-knee reach clamp: keeps ||W - S|| <= 0.965*(L1+L2) so elbows never lock at 180°
+  _ikDiff.copy(W).sub(S);
+  let rawDist = _ikDiff.length();
+  if (rawDist < 1e-5) { _ikDiff.set(0, -0.1, 0.1); rawDist = _ikDiff.length(); }
+  const dHat = _ikDiff.clone().divideScalar(rawDist);
+
+  const maxSum = L1 + L2;
+  const kneeStart = 0.88 * maxSum;
+  const maxReach  = 0.965 * maxSum;
+  const minReach  = Math.max(0.06, Math.abs(L1 - L2) + 0.04);
+  let d = rawDist;
+  if (rawDist > kneeStart) {
+    const span = maxReach - kneeStart;
+    d = kneeStart + span * Math.tanh((rawDist - kneeStart) / span);
+  } else if (rawDist < minReach) {
+    d = minReach;
+  }
+  const Wclamped = S.clone().addScaledVector(dHat, d);
+
+  // Gravity-weighted elbow pole vector (70% anatomical gravity + 30% raw mocap elbow hint)
+  _ikGrav.copy(charToWorld([side === 'R' ? 0.34 : -0.34, -0.86, -0.38]));
+  _ikGrav.addScaledVector(dHat, -_ikGrav.dot(dHat));
+  if (_ikGrav.lengthSq() < 1e-6) {
+    const fb = Math.abs(dHat.y) < 0.9 ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(0, 0, -1);
+    _ikGrav.copy(fb).addScaledVector(dHat, -fb.dot(dHat));
+  }
+  _ikGrav.normalize();
+
+  _ikCross.crossVectors(uW, fW);
+  const crossMag = _ikCross.length();
+  let hintWeight = 0.30 * Math.max(0, Math.min(1, (crossMag - 0.12) / 0.30));
+
+  _ikHint.copy(uW).addScaledVector(dHat, -uW.dot(dHat));
+  if (_ikHint.lengthSq() < 1e-6) {
+    hintWeight = 0;
+  } else {
+    _ikHint.normalize();
+    if (_ikHint.dot(_ikGrav) < -0.5) hintWeight *= 0.35; // prevent noisy hint from flipping elbow upside down
+  }
+
+  _ikPole.copy(_ikGrav).multiplyScalar(1 - hintWeight);
+  if (hintWeight > 0) _ikPole.addScaledVector(_ikHint, hintWeight);
+  _ikPole.addScaledVector(dHat, -_ikPole.dot(dHat));
+  if (_ikPole.lengthSq() < 1e-6) _ikPole.copy(_ikGrav);
+  _ikPole.normalize();
+
+  // Law of Cosines closed-form elbow position E
+  const cosAlpha = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
+  const sinAlpha = Math.sqrt(Math.max(0, 1 - cosAlpha * cosAlpha));
+
+  _ikN.crossVectors(dHat, _ikPole);
+  if (_ikN.lengthSq() < 1e-8) {
+    _ikN.set(0, side === 'R' ? -1 : 1, 0);
+  }
+  _ikN.normalize();
+  _ikB.crossVectors(_ikN, dHat).normalize();
+
+  const E = S.clone()
+    .addScaledVector(dHat, L1 * cosAlpha)
+    .addScaledVector(_ikB,  L1 * sinAlpha);
+
+  return {
+    W: Wclamped,
+    E,
+    uIK: E.clone().sub(S).normalize(),
+    fIK: Wclamped.clone().sub(E).normalize(),
+    n: _ikN.clone(),
+  };
+}
+
+function aimPoseIntoLocals(pose, locals, continuity) {
+  if (!pose) return locals;
+  const snapshot = DRIVEN_BONES.map((b) => [b, b.quaternion.clone()]);
+  for (const b of DRIVEN_BONES) b.quaternion.copy(b.userData.baseQuat);
+
+  if (continuity && !continuity.worldQ) continuity.worldQ = new Map();
+
+  const desired = new Map();
+  const charToWorld = (v, fallbackVec) => {
+    const vec = toV3(v);
+    if (!vec || !Number.isFinite(vec.x) || !Number.isFinite(vec.y) || !Number.isFinite(vec.z) || vec.lengthSq() < 1e-8) {
+      const fb = toV3(fallbackVec || [0, -1, 0]);
+      return new THREE.Vector3()
+        .addScaledVector(frame.right,   fb.x)
+        .addScaledVector(frame.up,      fb.y)
+        .addScaledVector(frame.forward, fb.z)
+        .normalize();
+    }
+    return new THREE.Vector3()
+      .addScaledVector(frame.right,   vec.x)
+      .addScaledVector(frame.up,      vec.y)
+      .addScaledVector(frame.forward, vec.z)
+      .normalize();
+  };
+
+  const _qShE = new THREE.Quaternion();
+  const _qShF = new THREE.Quaternion();
+  const _wPosHead = new THREE.Vector3();
+  if (bodyRig.head && bodyRig.head.userData && bodyRig.head.userData.basePos) {
+    bodyRig.head.getWorldPosition(_wPosHead);
+  } else if (bodyRig.head) {
+    bodyRig.head.getWorldPosition(_wPosHead);
+  } else {
+    _wPosHead.set(0, 1.50, 0.01);
+  }
+
+  for (const side of ['L', 'R']) {
+    const r = rig[side];
+    const p = pose[side];
+    if (!p) continue;
+    const restSide = POSE_REST[side];
+
+    let uW = charToWorld(p.u, restSide.u);
+    let fW = charToWorld(p.f, restSide.f);
+    let hW = charToWorld(p.h, restSide.h);
+    const palmW = charToWorld(p.palm, restSide.palm);
+
+    // Light shoulder ROM clamps on input guidance vectors
+    if (uW.z < -0.35) uW.z = -0.35;
+    if (uW.y > 0.88)  uW.y = 0.88;
+    const xSign = (side === 'R') ? 1 : -1;
+    if (uW.x * xSign > 0.78) uW.x = 0.78 * xSign;
+    uW.normalize();
+
+    const ufDot = uW.dot(fW);
+    if (ufDot < -0.85) {
+      fW.addScaledVector(uW, (-0.85 - ufDot)).normalize();
+    }
+
+    const L1 = r.L1 || 0.285;
+    const L2 = r.L2 || 0.225;
+
+    // 1. Clavicle / shoulder socket coupling driven by target wrist elevation & cross-chest reach
+    const reachEst = uW.clone().multiplyScalar(L1).addScaledVector(fW, L2);
+    if (r.shoulder && r.shoulder.userData.axElev) {
+      const elev = Math.max(0, Math.min(1, (reachEst.y / (L1 + L2) + 0.52) / 1.12));
+      const crossIn = Math.max(0, Math.min(1, (-reachEst.x * xSign + 0.08) / 0.65));
+      const fwd  = Math.max(0, Math.min(1, Math.max(0, reachEst.z / (L1 + L2)) * 0.75 + crossIn * 0.25));
+      _qShE.setFromAxisAngle(r.shoulder.userData.axElev, elev * 0.16);
+      _qShF.setFromAxisAngle(r.shoulder.userData.axFwd,  fwd  * 0.14);
+      const localQ = r.shoulder.userData.baseQuat.clone().multiply(_qShE).multiply(_qShF);
+      const wPar = desiredWorld(r.shoulder.parent, desired);
+      desired.set(r.shoulder, wPar.clone().multiply(localQ));
+      r.shoulder.quaternion.copy(localQ);
+      locals.set(r.shoulder, localQ);
+    }
+
+    // Reconstruct true living upperarm socket S in deterministic bind-torso coordinates
+    let S;
+    if (r.shoulder && r.shoulderBindWPos && r.upperBindOffsetW && desired.has(r.shoulder)) {
+      const qShDelta = desired.get(r.shoulder).clone().multiply(r.shoulder.userData.bindWorldQ.clone().invert());
+      S = r.shoulderBindWPos.clone().add(r.upperBindOffsetW.clone().applyQuaternion(qShDelta));
+    } else if (r.upper) {
+      S = worldPos(r.upper);
+    } else {
+      S = new THREE.Vector3(side === 'R' ? -0.156 : 0.153, 1.394, 0);
+    }
+
+    // 2. Reconstruct 3D wrist target W & apply smooth capsule clearance
+    const W = S.clone().addScaledVector(uW, L1).addScaledVector(fW, L2);
+
+    // Elliptical torso/chest capsule clearance (rx=0.155, rz=0.125)
+    if (W.y > 0.92 && W.y < 1.46 && W.z < 0.145) {
+      const nx = W.x / 0.155;
+      const nz = (W.z - 0.01) / 0.125;
+      const ellip = nx * nx + nz * nz;
+      if (ellip < 1.0) {
+        if (W.z >= -0.02) {
+          W.z = 0.01 + 0.125 * Math.sqrt(Math.max(0.04, 1.0 - Math.min(0.96, nx * nx))) + 0.012;
+        } else {
+          const pushX = Math.sqrt(Math.max(0, 1.0 - Math.min(0.96, nz * nz))) * 0.155 + 0.012;
+          W.x = (W.x >= 0 ? 1 : -1) * pushX;
+        }
+      }
+    }
+
+    // Head/chin sphere clearance (r = 0.135)
+    const headCx = _wPosHead.x;
+    const headCy = _wPosHead.y + 0.04;
+    const headCz = _wPosHead.z + 0.02;
+    const hd = new THREE.Vector3(W.x - headCx, W.y - headCy, W.z - headCz);
+    const rHead = 0.135;
+    if (hd.lengthSq() < rHead * rHead) {
+      if (hd.lengthSq() < 1e-6) hd.set(side === 'R' ? -0.08 : 0.08, 0, 0.11);
+      hd.normalize().multiplyScalar(rHead);
+      W.set(headCx + hd.x, headCy + hd.y, headCz + hd.z);
+    }
+
+    // 3. Analytical Two-Bone IK Solver with Gravity Pole Vector
+    const ik = solveTwoBoneIK(side, r, S, W, uW, fW, charToWorld);
+    const bindPlaneN = r.bendBindNormal || new THREE.Vector3(0, side === 'R' ? -1 : 1, 0);
+
+    if (r.upper && r.upper.userData.bindDir) {
+      const prevUW = (continuity && continuity.worldQ) ? continuity.worldQ.get(r.upper) || null : null;
+      const nextUW = aimBoneIK(r.upper, ik.uIK, bindPlaneN, ik.n, desired, prevUW);
+      if (nextUW && continuity && continuity.worldQ) continuity.worldQ.set(r.upper, nextUW);
+      locals.set(r.upper, r.upper.quaternion.clone());
+    }
+
+    if (r.fore && r.fore.userData.bindDir) {
+      const prevFW = (continuity && continuity.worldQ) ? continuity.worldQ.get(r.fore) || null : null;
+      const nextFW = aimBoneIK(r.fore, ik.fIK, bindPlaneN, ik.n, desired, prevFW);
+      if (nextFW && continuity && continuity.worldQ) continuity.worldQ.set(r.fore, nextFW);
+      locals.set(r.fore, r.fore.quaternion.clone());
+    }
+
+    // 4. Anatomical wrist clamp against solved ik.fIK & orientation
+    const fhDot = ik.fIK.dot(hW);
+    if (fhDot < -0.65) {
+      hW.addScaledVector(ik.fIK, (-0.65 - fhDot)).normalize();
+    }
+    if (r.hand && r.hand.userData.bindDir) {
+      if (r.palmNormal) {
+        const prevB = continuity ? continuity.basis.get(r.hand) || null : null;
+        const b = aimBoneWithNormal(r.hand, hW, r.palmNormal, palmW, desired, prevB);
+        if (b && continuity) continuity.basis.set(r.hand, b);
+      } else {
+        aimBone(r.hand, hW, desired, null);
+      }
+      locals.set(r.hand, r.hand.quaternion.clone());
+    }
+
+    // 5. Forearm pronation/supination twist distribution (60% lowerarm_twist, 40% wrist)
+    if (r.foreTwist && r.foreTwist.userData.twistAxis && r.fore && r.hand && r.fore.userData.bindRefNormal) {
+      const wFore = desired.get(r.fore);
+      const wHand = desired.get(r.hand);
+      if (wFore && wHand) {
+        const qForeDelta = wFore.clone().multiply(r.fore.userData.bindWorldQ.clone().invert());
+        const nF = r.fore.userData.bindRefNormal.clone().applyQuaternion(qForeDelta);
+        nF.addScaledVector(ik.fIK, -nF.dot(ik.fIK));
+        const qHandDelta = wHand.clone().multiply(r.hand.userData.bindWorldQ.clone().invert());
+        const nH = r.palmNormal.clone().applyQuaternion(qHandDelta);
+        nH.addScaledVector(ik.fIK, -nH.dot(ik.fIK));
+        if (nF.lengthSq() > 1e-4 && nH.lengthSq() > 1e-4) {
+          nF.normalize(); nH.normalize();
+          const sinA = new THREE.Vector3().crossVectors(nF, nH).dot(ik.fIK);
+          const cosA = nF.dot(nH);
+          const twistRad = Math.max(-1.40, Math.min(1.40, Math.atan2(sinA, cosA)));
+          const ftQ = new THREE.Quaternion().setFromAxisAngle(r.foreTwist.userData.twistAxis, twistRad * 0.60);
+          r.foreTwist.quaternion.copy(r.foreTwist.userData.baseQuat).multiply(ftQ);
+          locals.set(r.foreTwist, r.foreTwist.quaternion.clone());
+        }
+      }
+    }
+
+    // 6. Organic procedural finger stagger (natural splay on open hands + progressive curl cascade)
+    const allOpen = (p.curl[1] ?? 0) < 0.25 && (p.curl[2] ?? 0) < 0.25 && (p.curl[3] ?? 0) < 0.25 && (p.curl[4] ?? 0) < 0.25;
+    const SPLAY_ANGLES   = [0, -0.055, -0.012, 0.028, 0.068];
+    const CASCADE_ANGLES = [0,  0.000,  0.035, 0.075, 0.120];
+    const CASCADE_J_WT   = [0.45, 0.35, 0.20];
+
+    for (let f = 0; f < 5; f++) {
+      const c = p.curl[f] ?? 0;
+      const cascadeEnv = Math.sin(Math.min(1, Math.max(0, c) / 0.90) * Math.PI);
+      const splayEnv = (f >= 1 && allOpen) ? Math.max(0, 1 - c / 0.25) : 0;
+
+      for (let j = 0; j < 3; j++) {
+        const b = r.fingers[f][j];
+        if (!b) continue;
+        if (b.userData.curlAxis) {
+          const scale = (f === 0) ? ((j === 0) ? 0.50 : (j === 1) ? 0.58 : 0.48) : 1.0;
+          const cascadeAdd = (f >= 1) ? (CASCADE_ANGLES[f] * cascadeEnv * CASCADE_J_WT[j]) : 0;
+          const ang = c * CURL_MAX[j] * scale + cascadeAdd;
+          _curlQ_bake.setFromAxisAngle(b.userData.curlAxis, ang);
+          b.quaternion.copy(b.userData.baseQuat).multiply(_curlQ_bake);
+          if (f === 0 && j === 0 && b.userData.spreadAxis && c > 0.12) {
+            _splayQ_bake.setFromAxisAngle(b.userData.spreadAxis, -Math.min(1, c) * 0.22);
+            b.quaternion.multiply(_splayQ_bake);
+          } else if (j === 0 && splayEnv > 0 && b.userData.spreadAxis) {
+            _splayQ_bake.setFromAxisAngle(b.userData.spreadAxis, SPLAY_ANGLES[f] * splayEnv);
+            b.quaternion.multiply(_splayQ_bake);
+          }
+        }
+        locals.set(b, b.quaternion.clone());
+      }
+    }
+  }
+  for (const [b, q] of snapshot) b.quaternion.copy(q);
+  return locals;
+}
+
+function poseToLocalQuats(pose) {
+  const locals = new Map();
+  for (const b of DRIVEN_BONES) locals.set(b, b.userData.baseQuat.clone());
+  return aimPoseIntoLocals(pose, locals, null);
+}
+
+function isGrossArmBone(b) {
+  for (const side of ['R', 'L']) {
+    const r = rig[side];
+    if (b === r.shoulder || b === r.upper || b === r.fore) return true;
+  }
+  return false;
+}
+
+class QuatOneEuroFilter {
+  constructor(freq = 30, minCutoff = 1.0, beta = 0.02, dCutoff = 1.0) {
+    this.freq = freq; this.minCutoff = minCutoff; this.beta = beta; this.dCutoff = dCutoff;
+    this.qPrev = null; this.dxPrev = 0;
+    this._qH = new THREE.Quaternion();
+  }
+  _alpha(cutoff) {
+    const te = 1.0 / this.freq;
+    const tau = 1.0 / (2 * Math.PI * cutoff);
+    return 1.0 / (1.0 + tau / te);
+  }
+  filter(qRaw) {
+    if (this.qPrev === null) {
+      this.qPrev = qRaw.clone().normalize();
+      this.dxPrev = 0;
+      return this.qPrev.clone();
+    }
+    // Enforce shortest-path hemisphere (dot < 0 => negate qRaw) to prevent 360-deg bone flips
+    if (this.qPrev.dot(qRaw) < 0) {
+      this._qH.set(-qRaw.x, -qRaw.y, -qRaw.z, -qRaw.w);
+    } else {
+      this._qH.copy(qRaw);
+    }
+    this._qH.normalize();
+
+    const dotVal = Math.max(-1, Math.min(1, Math.abs(this.qPrev.dot(this._qH))));
+    const dTheta = 2 * Math.acos(dotVal);
+    const speed  = dTheta * this.freq;
+
+    const aD = this._alpha(this.dCutoff);
+    const dxHat = aD * speed + (1 - aD) * this.dxPrev;
+    const cutoff = this.minCutoff + this.beta * Math.abs(dxHat);
+    const alpha = this._alpha(cutoff);
+
+    this.qPrev.slerp(this._qH, alpha).normalize();
+    this.dxPrev = dxHat;
+    return this.qPrev.clone();
+  }
+}
+
+function filterBakedWithQuatOneEuro(baked, fps = 30) {
+  if (!baked || baked.length < 3) return baked;
+  const filters = new Map();
+  for (const b of DRIVEN_BONES) {
+    // Dual-band adaptive tuning: smoother shoulders/upper arms, crisp responsive wrists/fingers
+    const gross = isGrossArmBone(b);
+    filters.set(b, new QuatOneEuroFilter(fps, gross ? 0.85 : 1.65, gross ? 0.012 : 0.055, 1.0));
+  }
+  const forward = baked.map((frameMap) => {
+    const next = new Map();
+    for (const b of DRIVEN_BONES) {
+      const q = frameMap.get(b) || b.userData.baseQuat;
+      next.set(b, filters.get(b).filter(q));
+    }
+    return next;
+  });
+  // Light single-pass zero-phase SLERP cleanup (weight 0.20) to remove phase lag without blurring fast shapes
+  return smoothBakedFrames(forward, 1, 0.20);
+}
+
+function smoothBakedFrames(baked, passes = 1, weight = 0.22) {
+  if (!baked || baked.length < 3 || passes <= 0) return baked;
+  const n = baked.length;
+  const qMid = new THREE.Quaternion();
+  const qNeg = new THREE.Quaternion();
+  const slerpShortest = (a, b, t, out) => {
+    if (a.dot(b) < 0) {
+      qNeg.set(-b.x, -b.y, -b.z, -b.w);
+      out.slerpQuaternions(a, qNeg, t);
+    } else {
+      out.slerpQuaternions(a, b, t);
+    }
+  };
+  for (let pass = 0; pass < passes; pass++) {
+    const nextFrames = baked.map((m) => {
+      const copy = new Map();
+      for (const [b, q] of m) copy.set(b, q.clone());
+      return copy;
+    });
+    for (let i = 1; i < n - 1; i++) {
+      for (const b of DRIVEN_BONES) {
+        const qPrev = baked[i - 1].get(b) || b.userData.baseQuat;
+        const qCurr = baked[i].get(b) || b.userData.baseQuat;
+        const qNext = baked[i + 1].get(b) || b.userData.baseQuat;
+        slerpShortest(qPrev, qNext, 0.5, qMid);
+        slerpShortest(qCurr, qMid, weight, nextFrames[i].get(b));
+      }
+    }
+    baked = nextFrames;
+  }
+  return baked;
+}
+
+function bakeProceduralSequence(poses, fps = 30) {
+  const baked = [];
+  const carry = new Map();
+  for (const b of DRIVEN_BONES) carry.set(b, b.userData.baseQuat.clone());
+  const continuity = { swingQ: new Map(), basis: new Map() };
+  for (const pose of poses) {
+    const next = new Map();
+    for (const b of DRIVEN_BONES) next.set(b, (carry.get(b) || b.userData.baseQuat).clone());
+    aimPoseIntoLocals(pose, next, continuity);
+    baked.push(next);
+    for (const b of DRIVEN_BONES) carry.set(b, next.get(b));
+  }
+  return filterBakedWithQuatOneEuro(baked, fps);
+}
+
+function bakePrebakedSequence(rawFrames, fps = 30) {
+  const baked = [];
+  const carry = new Map();
+  for (const b of DRIVEN_BONES) carry.set(b, b.userData.baseQuat.clone());
+  for (const raw of rawFrames) {
+    const next = new Map();
+    for (const b of DRIVEN_BONES) next.set(b, (carry.get(b) || b.userData.baseQuat).clone());
+    if (Array.isArray(raw) && raw.length >= 144) {
+      let i = 0;
+      for (const b of DRIVEN_BONES) {
+        if (i + 3 < raw.length) next.set(b, new THREE.Quaternion(raw[i], raw[i+1], raw[i+2], raw[i+3]));
+        i += 4;
+      }
+    } else if (raw && typeof raw === 'object') {
+      for (const b of DRIVEN_BONES) {
+        const q = raw[b.name];
+        if (Array.isArray(q) && q.length >= 4) next.set(b, new THREE.Quaternion(q[0], q[1], q[2], q[3]));
+      }
+    }
+    baked.push(next);
+    for (const b of DRIVEN_BONES) carry.set(b, next.get(b));
+  }
+  return filterBakedWithQuatOneEuro(baked, fps);
+}
+
+/* ================================================================
+   5. SMOOTHING — Outlier Rejection + Dual-Band Landmark One-Euro
+   ================================================================ */
+class OneEuroFilter {
+  constructor(freq = 24, minCutoff = 1.0, beta = 0.02, dCutoff = 1.0) {
+    this.freq = freq; this.minCutoff = minCutoff; this.beta = beta; this.dCutoff = dCutoff;
+    this.xPrev = null; this.dxPrev = 0;
+  }
+  _alpha(cutoff) {
+    const te = 1.0 / this.freq;
+    const tau = 1.0 / (2 * Math.PI * cutoff);
+    return 1.0 / (1.0 + tau / te);
+  }
+  filter(x) {
+    if (this.xPrev === null) { this.xPrev = x; this.dxPrev = 0; return x; }
+    const dx = (x - this.xPrev) * this.freq;
+    const aD = this._alpha(this.dCutoff);
+    const dxHat = aD * dx + (1 - aD) * this.dxPrev;
+    const cutoff = this.minCutoff + this.beta * Math.abs(dxHat);
+    const a = this._alpha(cutoff);
+    const xHat = a * x + (1 - a) * this.xPrev;
+    this.xPrev = xHat; this.dxPrev = dxHat;
+    return xHat;
+  }
+}
+
+function despikePoses(poses) {
+  let curr = poses.map((f) => {
+    const o = { R: null, L: null };
+    for (const side of ['R', 'L']) {
+      if (!f || !f[side]) continue;
+      o[side] = {
+        u: toV3(f[side].u), f: toV3(f[side].f), h: toV3(f[side].h),
+        palm: toV3(f[side].palm), curl: (f[side].curl || [0,0,0,0,0]).slice(),
+      };
+    }
+    return o;
+  });
+  for (let pass = 0; pass < 2; pass++) {
+    const next = curr.map((f) => ({
+      R: f.R ? { u: f.R.u.clone(), f: f.R.f.clone(), h: f.R.h.clone(), palm: f.R.palm.clone(), curl: f.R.curl.slice() } : null,
+      L: f.L ? { u: f.L.u.clone(), f: f.L.f.clone(), h: f.L.h.clone(), palm: f.L.palm.clone(), curl: f.L.curl.slice() } : null,
+    }));
+    for (let i = 2; i < curr.length - 2; i++) {
+      for (const side of ['R', 'L']) {
+        const p2 = curr[i - 2][side], p1 = curr[i - 1][side], c = curr[i][side], n1 = curr[i + 1][side], n2 = curr[i + 2][side];
+        if (!p2 || !p1 || !c || !n1 || !n2) continue;
+        for (const k of ['u', 'f', 'h']) {
+          const mid = p2[k].clone().add(p1[k]).add(n1[k]).add(n2[k]);
+          if (mid.lengthSq() > 1e-6) {
+            mid.normalize();
+            const dev = Math.acos(Math.max(-1, Math.min(1, c[k].dot(mid))));
+            const span = Math.acos(Math.max(-1, Math.min(1, p2[k].dot(n2[k]))));
+            if (dev > 0.28 && span < 0.70) {
+              next[i][side][k].lerp(mid, 0.90).normalize();
+            }
+          }
+        }
+        for (let j = 0; j < 5; j++) {
+          const midC = 0.25 * (p2.curl[j] + p1.curl[j] + n1.curl[j] + n2.curl[j]);
+          if (Math.abs(c.curl[j] - midC) > 0.24) {
+            next[i][side].curl[j] = c.curl[j] + 0.90 * (midC - c.curl[j]);
+          }
+        }
+      }
+    }
+    curr = next;
+  }
+  return curr;
+}
+
+function smoothProceduralSequence(poses, fps = 30) {
+  const clean = despikePoses(poses);
+  const makeBank = (cutArm, betaArm, cutWrist, betaWrist) => ({
+    u: [new OneEuroFilter(fps, cutArm, betaArm),   new OneEuroFilter(fps, cutArm, betaArm),   new OneEuroFilter(fps, cutArm, betaArm)],
+    f: [new OneEuroFilter(fps, cutArm, betaArm),   new OneEuroFilter(fps, cutArm, betaArm),   new OneEuroFilter(fps, cutArm, betaArm)],
+    h: [new OneEuroFilter(fps, cutWrist, betaWrist), new OneEuroFilter(fps, cutWrist, betaWrist), new OneEuroFilter(fps, cutWrist, betaWrist)],
+  });
+  const bankR = makeBank(0.95, 0.015, 1.85, 0.06), bankL = makeBank(0.95, 0.015, 1.85, 0.06);
+  const palmR = [new OneEuroFilter(fps, 0.7, 0.03), new OneEuroFilter(fps, 0.7, 0.03), new OneEuroFilter(fps, 0.7, 0.03)];
+  const palmL = [new OneEuroFilter(fps, 0.7, 0.03), new OneEuroFilter(fps, 0.7, 0.03), new OneEuroFilter(fps, 0.7, 0.03)];
+  const curlR = Array.from({ length: 5 }, () => new OneEuroFilter(fps, 1.4, 0.05));
+  const curlL = Array.from({ length: 5 }, () => new OneEuroFilter(fps, 1.4, 0.05));
+
+  const out = [];
+  for (let i = 0; i < clean.length; i++) {
+    const frame_i = clean[i];
+    const result = { R: null, L: null };
+    for (const side of ['R', 'L']) {
+      const p = frame_i && frame_i[side];
+      if (!p) continue;
+      const bank = side === 'R' ? bankR : bankL;
+      const pBank = side === 'R' ? palmR : palmL;
+      const cBank = side === 'R' ? curlR : curlL;
+      const u = p.u, f = p.f, h = p.h, pm = p.palm;
+      const uF = new THREE.Vector3(bank.u[0].filter(u.x), bank.u[1].filter(u.y), bank.u[2].filter(u.z)).normalize();
+      const fF = new THREE.Vector3(bank.f[0].filter(f.x), bank.f[1].filter(f.y), bank.f[2].filter(f.z)).normalize();
+      const hF = new THREE.Vector3(bank.h[0].filter(h.x), bank.h[1].filter(h.y), bank.h[2].filter(h.z)).normalize();
+      const pF = new THREE.Vector3(pBank[0].filter(pm.x), pBank[1].filter(pm.y), pBank[2].filter(pm.z)).normalize();
+      const curls = p.curl.map((c, k) => Math.max(0, Math.min(1, cBank[k].filter(c))));
+      result[side] = { u: uF, f: fF, h: hF, palm: pF, curl: curls };
+    }
+    out.push(result);
+  }
+  return out;
+}
+
+/* ================================================================
+   6. POSE LIBRARY
+   ================================================================ */
+const POSE_REST = sym(
+  [ 0.16, -0.985, 0.06], [-0.08, -0.94, 0.33], [-0.12, -0.92, 0.37],
+  [-0.94, -0.10,  0.32], [0.32, 0.34, 0.40, 0.46, 0.52]);
+
+const DIAG_U    = [ 0.35, -0.50, 0.79];
+const DIAG_F    = [ 0.05, -0.05, 0.99];
+const DIAG_H    = [ 0.02, -0.05, 0.99];
+const DIAG_PALM = [ 0.10, -0.85, 0.52];
+
+const POSE_FIST_DIAG  = sym(DIAG_U, DIAG_F, DIAG_H, DIAG_PALM, [1.00, 1.00, 1.00, 1.00, 1.00]);
+const POSE_POINT_DIAG = sym(DIAG_U, DIAG_F, DIAG_H, DIAG_PALM, [0.75, 0.00, 1.00, 1.00, 1.00]);
+const POSE_OPEN_DIAG  = sym(DIAG_U, DIAG_F, DIAG_H, DIAG_PALM, [0.00, 0.00, 0.00, 0.00, 0.00]);
+
+const HELLO_START = oneHand(A(
+  [ 0.32, -0.25, 0.91], [-0.22, 0.86, 0.46], [-0.18, 0.92, 0.35],
+  [-0.25, -0.15, 0.96], [0.12, 0.02, 0.02, 0.02, 0.02]));
+const POSE_HELLO = oneHand(A(
+  [ 0.38, -0.15, 0.91], [ 0.10, 0.72, 0.68], [ 0.16, 0.78, 0.60],
+  [ 0.15,  0.05, 0.98], [0.10, 0.00, 0.00, 0.00, 0.00]));
+const POSE_YOU = rOnly(
+  [ 0.18, -0.80, 0.57], [-0.14, 0.18, 0.97], [-0.10, 0.08, 0.99],
+  [-0.15, -0.10, 0.98], [0.85, 0.00, 1.00, 1.00, 1.00]);
+const POSE_IME = rOnly(
+  [ 0.24, -0.76, 0.60], [-0.36, 0.22, 0.91], [-0.58, 0.10, -0.81],
+  [-0.10, -0.75, 0.65], [0.80, 0.00, 1.00, 1.00, 1.00]);
+const POSE_WANT = sym(
+  [ 0.18, -0.80, 0.57], [-0.22, 0.14, 0.96], [-0.20, 0.10, 0.97],
+  [-0.05,  0.92, 0.38], [0.55, 0.55, 0.55, 0.55, 0.55]);
+const HELP_UP = {
+  R: A([ 0.18, -0.78, 0.60], [-0.45, 0.25, 0.86], [-0.42, 0.22, 0.88], [-0.15, -0.85, 0.50], [0.25, 1, 1, 1, 1]),
+  L: A([-0.18, -0.78, 0.60], [ 0.45, 0.10, 0.89], [ 0.42, 0.08, 0.90], [ 0.10,  0.95, 0.30], [0.10, 0, 0, 0, 0])
+};
+const HELP_DOWN = {
+  R: A([ 0.18, -0.82, 0.54], [-0.45, 0.14, 0.88], [-0.42, 0.12, 0.90], [-0.15, -0.85, 0.50], [0.25, 1, 1, 1, 1]),
+  L: A([-0.18, -0.82, 0.54], [ 0.45, 0.02, 0.89], [ 0.42, 0.00, 0.91], [ 0.10,  0.95, 0.30], [0.10, 0, 0, 0, 0])
+};
+const POSE_WHERE = rOnly(
+  [ 0.22, -0.74, 0.64], [-0.12, 0.70, 0.70], [-0.08, 0.90, 0.42],
+  [ 0.10,  0.15, 0.98], [0.85, 0.00, 1.00, 1.00, 1.00]);
+const WHERE_WAG = rOnly(
+  [ 0.22, -0.74, 0.64], [-0.02, 0.72, 0.69], [ 0.06, 0.88, 0.47],
+  [ 0.12,  0.15, 0.98], [0.85, 0.00, 1.00, 1.00, 1.00]);
+const POSE_WHEN = rOnly(
+  [ 0.55, -0.45, 0.70], [-0.30, 0.20, 0.93], [-0.15, 0.10, 0.98],
+  [ 0.05, -0.20, 0.98], [0.60, 0.00, 1.00, 1.00, 1.00]);
+const GOOD_CHIN = rOnly(
+  [ 0.40, -0.40, 0.83], [-0.30, 0.70, 0.65], [-0.25, 0.80, 0.55],
+  [-0.15,  0.35, 0.92], [0, 0, 0, 0, 0]);
+const GOOD_LAND = {
+  R: A([ 0.50, -0.50, 0.70], [-0.30, 0.20, 0.93], [-0.25, 0.10, 0.96], [ 0.05, -0.70, 0.71], [0, 0, 0, 0, 0]),
+  L: A([-0.50, -0.45, 0.74], [ 0.30, 0.15, 0.94], [ 0.25, 0.10, 0.96], [ 0.05,  0.70, 0.71], [0, 0, 0, 0, 0])
+};
+const THANK_FWD = rOnly(
+  [ 0.35, -0.30, 0.89], [-0.20, 0.15, 0.97], [-0.10, 0.05, 0.99],
+  [ 0.05,  0.30, 0.95], [0, 0, 0, 0, 0]);
+const YES_UP   = rOnly([ 0.50, -0.55, 0.67], [-0.35, 0.30, 0.89], [-0.25, 0.40, 0.88], [ 0.10, 0.40, 0.91], [1, 1, 1, 1, 1]);
+const YES_DOWN = rOnly([ 0.50, -0.55, 0.67], [-0.35, 0.30, 0.89], [-0.35, 0.10, 0.93], [ 0.05, 0.10, 0.99], [1, 1, 1, 1, 1]);
+const NO_OPEN = rOnly([ 0.50, -0.45, 0.74], [-0.30, 0.35, 0.89], [-0.20, 0.30, 0.93], [ 0.10, 0.20, 0.97], [0.00, 0.00, 0.00, 1.00, 1.00]);
+const NO_SHUT = rOnly([ 0.50, -0.45, 0.74], [-0.30, 0.35, 0.89], [-0.20, 0.30, 0.93], [ 0.10, 0.20, 0.97], [0.85, 0.80, 0.80, 1.00, 1.00]);
+const POSE_STOP = {
+  R: A([ 0.55, -0.30, 0.78], [-0.40, 0.25, 0.88], [-0.30, 0.10, 0.95], [ 0.15, 0.25, 0.96], [0, 0, 0, 0, 0]),
+  L: A([-0.50, -0.45, 0.74], [ 0.30, 0.20, 0.93], [ 0.25, 0.15, 0.96], [ 0.05, 0.75, 0.66], [0, 0, 0, 0, 0])
+};
+const POSE_AGAIN = rOnly(
+  [ 0.50, -0.50, 0.70], [-0.35, 0.30, 0.89], [-0.30, 0.20, 0.93],
+  [ 0.05, -0.20, 0.98], [0.50, 0.50, 0.50, 0.50, 0.50]);
+const PLEASE_A = rOnly([ 0.50, -0.50, 0.70], [-0.35, 0.35, 0.87], [-0.20, 0.55, 0.81], [ 0.05, -0.60, 0.80], [0, 0, 0, 0, 0]);
+const PLEASE_B = rOnly([ 0.50, -0.50, 0.70], [-0.35, 0.35, 0.87], [-0.40, 0.30, 0.87], [-0.05, -0.65, 0.76], [0, 0, 0, 0, 0]);
+const NAME_UP = {
+  R: A([ 0.18, -0.78, 0.60], [-0.52, 0.35, 0.78], [-0.62, 0.25, 0.74], [-0.55, -0.30, 0.78], [0.80, 0.00, 0.00, 1.00, 1.00]),
+  L: A([-0.18, -0.78, 0.60], [ 0.52, 0.35, 0.78], [ 0.62, 0.20, 0.76], [ 0.55, -0.20, 0.81], [0.80, 0.00, 0.00, 1.00, 1.00])
+};
+const NAME_DOWN = {
+  R: A([ 0.18, -0.80, 0.57], [-0.52, 0.16, 0.84], [-0.60, 0.08, 0.79], [-0.55, -0.30, 0.78], [0.80, 0.00, 0.00, 1.00, 1.00]),
+  L: NAME_UP.L
+};
+const ASL_ALPHABET = {
+  a: [0.0, 1.0, 1.0, 1.0, 1.0], b: [1.0, 0.0, 0.0, 0.0, 0.0],
+  c: [0.4, 0.4, 0.4, 0.4, 0.4], d: [0.7, 0.0, 0.8, 0.9, 0.9],
+  e: [0.9, 0.9, 0.9, 0.9, 0.9], f: [0.7, 0.7, 0.0, 0.0, 0.0],
+  g: [0.1, 0.0, 1.0, 1.0, 1.0], h: [0.8, 0.0, 0.0, 1.0, 1.0],
+  i: [0.8, 1.0, 1.0, 1.0, 0.0], j: [0.8, 1.0, 1.0, 1.0, 0.0],
+  k: [0.2, 0.0, 0.3, 1.0, 1.0], l: [0.0, 0.0, 1.0, 1.0, 1.0],
+  m: [0.6, 0.8, 0.8, 0.8, 1.0], n: [0.6, 0.8, 0.8, 1.0, 1.0],
+  o: [0.6, 0.6, 0.6, 0.6, 0.6], p: [0.3, 0.2, 0.5, 1.0, 1.0],
+  q: [0.3, 0.3, 1.0, 1.0, 1.0], r: [0.7, 0.1, 0.1, 1.0, 1.0],
+  s: [1.0, 1.0, 1.0, 1.0, 1.0], t: [0.7, 0.8, 1.0, 1.0, 1.0],
+  u: [0.8, 0.0, 0.0, 1.0, 1.0], v: [0.8, 0.0, 0.0, 1.0, 1.0],
+  w: [0.8, 0.0, 0.0, 0.0, 1.0], x: [0.8, 0.5, 1.0, 1.0, 1.0],
+  y: [0.0, 1.0, 1.0, 1.0, 0.0], z: [0.8, 0.0, 1.0, 1.0, 1.0],
+};
+const ASL_DIGITS = {
+  "0": [0.9, 0.9, 0.9, 0.9, 0.9], "1": [1.0, 0.0, 1.0, 1.0, 1.0],
+  "2": [1.0, 0.0, 0.0, 1.0, 1.0], "3": [0.0, 0.0, 0.0, 1.0, 1.0],
+  "4": [0.0, 0.0, 0.0, 0.0, 1.0], "5": [0.0, 0.0, 0.0, 0.0, 0.0],
+  "6": [0.0, 0.0, 0.0, 0.0, 1.0], "7": [0.5, 0.0, 0.5, 1.0, 1.0],
+  "8": [0.5, 0.5, 1.0, 1.0, 1.0], "9": [0.5, 0.0, 1.0, 1.0, 1.0],
+};
+const SPELL_BASE = {
+  u:    [ 0.20, -0.82,  0.54], f:    [-0.14,  0.72,  0.68],
+  h:    [-0.04,  0.94,  0.34], palm: [ 0.06, -0.20,  0.98],
+};
+function makeSpellPose(ch, letterIdx = 0) {
+  const lower = String(ch).toLowerCase();
+  const curl = ASL_ALPHABET[lower] || ASL_DIGITS[String(ch)] || [0.5, 0.5, 0.5, 0.5, 0.5];
+  const driftX = Math.min(letterIdx, 6) * 0.032;
+  return {
+    R: A(
+      [SPELL_BASE.u[0] + driftX * 0.45, SPELL_BASE.u[1], SPELL_BASE.u[2]],
+      [SPELL_BASE.f[0] + driftX,        SPELL_BASE.f[1], SPELL_BASE.f[2]],
+      [SPELL_BASE.h[0] + driftX * 0.50, SPELL_BASE.h[1], SPELL_BASE.h[2]],
+      SPELL_BASE.palm, curl),
+    L: POSE_INACTIVE_L
+  };
+}
+function makeSpellPulsePose(ch, letterIdx = 0) {
+  const lower = String(ch).toLowerCase();
+  const curl = ASL_ALPHABET[lower] || ASL_DIGITS[String(ch)] || [0.5, 0.5, 0.5, 0.5, 0.5];
+  const driftX = Math.min(letterIdx, 6) * 0.032;
+  return {
+    R: A(
+      [SPELL_BASE.u[0] + driftX * 0.45, -0.83, 0.52],
+      [-0.14 + driftX, 0.60, 0.79],
+      [-0.04 + driftX * 0.50, 0.85, 0.52],
+      SPELL_BASE.palm, curl),
+    L: POSE_INACTIVE_L
+  };
+}
+
+const GESTURES = {
+  hello:    { name: 'HELLO',     frames: [{ pose: HELLO_START, hold: 0.35 }, { pose: POSE_HELLO, hold: 0.75 }] },
+  name:     { name: 'NAME',      frames: [{ pose: NAME_UP, hold: 0.4 }, { pose: NAME_DOWN, hold: 0.4 }] },
+  you:      { name: 'YOU',       frames: [{ pose: POSE_YOU, hold: 1.0 }] },
+  ime:      { name: 'I / ME',    frames: [{ pose: POSE_IME, hold: 1.0 }] },
+  want:     { name: 'WANT',      frames: [{ pose: POSE_WANT, hold: 1.0 }] },
+  help:     { name: 'HELP',      frames: [{ pose: HELP_UP, hold: 0.4 }, { pose: HELP_DOWN, hold: 0.4 }] },
+  where:    { name: 'WHERE',     frames: [{ pose: POSE_WHERE, hold: 0.28 }, { pose: WHERE_WAG, hold: 0.28 }, { pose: POSE_WHERE, hold: 0.35 }] },
+  when:     { name: 'WHEN',      frames: [{ pose: POSE_WHEN, hold: 1.0 }] },
+  good:     { name: 'GOOD',      frames: [{ pose: GOOD_CHIN, hold: 0.4 }, { pose: GOOD_LAND, hold: 0.9 }] },
+  thankyou: { name: 'THANK YOU', frames: [{ pose: GOOD_CHIN, hold: 0.4 }, { pose: THANK_FWD, hold: 0.9 }] },
+  yes:      { name: 'YES',       frames: [{ pose: YES_UP, hold: 0.25 }, { pose: YES_DOWN, hold: 0.25 }, { pose: YES_UP, hold: 0.25 }, { pose: YES_DOWN, hold: 0.35 }] },
+  no:       { name: 'NO',        frames: [{ pose: NO_OPEN, hold: 0.35 }, { pose: NO_SHUT, hold: 0.45 }, { pose: NO_OPEN, hold: 0.35 }] },
+  stop:     { name: 'STOP',      frames: [{ pose: POSE_STOP, hold: 1.0 }] },
+  again:    { name: 'AGAIN',     frames: [{ pose: POSE_AGAIN, hold: 1.0 }] },
+  please:   { name: 'PLEASE',    frames: [{ pose: PLEASE_A, hold: 0.35 }, { pose: PLEASE_B, hold: 0.35 }, { pose: PLEASE_A, hold: 0.35 }, { pose: PLEASE_B, hold: 0.35 }] },
+};
+const KEYWORD_MAP = new Map([
+  ["hello","hello"],["hi","hello"],["hey","hello"],["greetings","hello"],["greeting","hello"],["howdy","hello"],
+  ["name","name"],["names","name"],["named","name"],["called","name"],
+  ["you","you"],["your","you"],["yours","you"],["yourself","you"],
+  ["i","ime"],["me","ime"],["my","ime"],["mine","ime"],["myself","ime"],
+  ["want","want"],["wants","want"],["wanted","want"],["need","want"],["needs","want"],["wish","want"],
+  ["help","help"],["helps","help"],["assist","help"],["support","help"],
+  ["where","where"],["whereabouts","where"],
+  ["when","when"],["whenever","when"],
+  ["good","good"],["great","good"],["nice","good"],["fine","good"],["excellent","good"],["ok","good"],["okay","good"],
+  ["thank","thankyou"],["thanks","thankyou"],["thankyou","thankyou"],
+  ["yes","yes"],["yeah","yes"],["yep","yes"],["sure","yes"],
+  ["no","no"],["nope","no"],["nah","no"],["never","no"],
+  ["stop","stop"],["halt","stop"],["cease","stop"],["quit","stop"],
+  ["again","again"],["repeat","again"],["more","again"],
+  ["please","please"],["pls","please"],["kindly","please"],
+]);
+const BIGRAMS = new Map([
+  ["thank you","thankyou"], ["good morning","hello"], ["good afternoon","hello"],
+  ["good evening","hello"], ["excuse me","please"], ["i want","want"], ["i need","want"],
+]);
+
+/* ================================================================
+   7. ENGLISH → ASL GLOSS
+   ================================================================ */
+const STOPWORDS = new Set([
+  "is","am","are","was","were","be","been","being",
+  "a","an","the","to","of","for","with","as","into","like","through","after","over",
+  "between","out","against","during","without","before","under","around","among","and","or",
+  "but","if","so","this","that","these","those","it","its",
+  "we","us","our","ours","they","them","their","theirs","he","him","his","she","her","hers",
+  "do","does","did","will","have","has","had","would","could","should","in","on","at","by","from",
+  "than","then","there","here","all","any","some","very","just","also",
+  "too","only","own","same","about","onto","upon","off","via"
+]);
+const CONTRACTIONS = {
+  "don't": "do not", "doesn't": "does not", "didn't": "did not",
+  "can't": "cannot", "won't": "will not", "isn't": "is not", "aren't": "are not",
+  "wasn't": "was not", "weren't": "were not", "haven't": "have not",
+  "hasn't": "has not", "hadn't": "had not", "couldn't": "could not",
+  "shouldn't": "should not", "wouldn't": "would not",
+  "i'm": "i am", "i've": "i have", "i'd": "i would", "i'll": "i will",
+  "you're": "you are", "you've": "you have", "you'll": "you will", "you'd": "you would",
+  "he's": "he is", "she's": "she is", "it's": "it is",
+  "we're": "we are", "we've": "we have", "we'll": "we will", "we'd": "we would",
+  "they're": "they are", "they've": "they have", "they'll": "they will", "they'd": "they would",
+  "that's": "that is", "there's": "there is", "here's": "here is",
+  "what's": "what is", "who's": "who is", "how's": "how is",
+  "let's": "let us"
+};
+const IRREGULARS = {
+  "went":"go","gone":"go","goes":"go","going":"go",
+  "saw":"see","seen":"see","sees":"see","seeing":"see",
+  "bought":"buy","buys":"buy","buying":"buy",
+  "came":"come","comes":"come","coming":"come",
+  "got":"get","gets":"get","gotten":"get","getting":"get",
+  "made":"make","makes":"make","making":"make",
+  "took":"take","taken":"take","takes":"take","taking":"take",
+  "gave":"give","given":"give","gives":"give","giving":"give",
+  "said":"say","says":"say","saying":"say",
+  "ran":"run","runs":"run","running":"run",
+  "ate":"eat","eaten":"eat","eats":"eat","eating":"eat",
+  "drank":"drink","drunk":"drink","drinks":"drink","drinking":"drink",
+  "wrote":"write","written":"write","writes":"write","writing":"write",
+  "read":"read","reads":"read","reading":"read",
+  "spoke":"speak","spoken":"speak","speaks":"speak","speaking":"speak",
+  "thought":"think","thinks":"think","thinking":"think",
+  "knew":"know","known":"know","knows":"know","knowing":"know",
+  "found":"find","finds":"find","finding":"find",
+  "told":"tell","tells":"tell","telling":"tell",
+  "felt":"feel","feels":"feel","feeling":"feel",
+  "left":"leave","leaves":"leave","leaving":"leave",
+  "slept":"sleep","sleeps":"sleep","sleeping":"sleep",
+  "put":"put","puts":"put","putting":"put",
+  "kept":"keep","keeps":"keep","keeping":"keep",
+  "brought":"bring","brings":"bring","bringing":"bring",
+  "began":"begin","begun":"begin","begins":"begin","beginning":"begin",
+  "held":"hold","holds":"hold","holding":"hold",
+  "stood":"stand","stands":"stand","standing":"stand",
+  "understood":"understand","understands":"understand","understanding":"understand",
+  "walked":"walk","walks":"walk","walking":"walk",
+  "learned":"learn","learns":"learn","learning":"learn",
+  "thank":"thankyou","thanks":"thankyou",
+  "morning":"morning","evening":"evening",
+  "thing":"thing","nothing":"nothing","something":"something","everything":"everything","anything":"anything",
+  "bring":"bring","spring":"spring","string":"string",
+  "need":"need","needs":"need","needed":"need","needing":"need",
+  "feed":"feed","feeds":"feed","feeding":"feed",
+  "seed":"seed","speed":"speed","tired":"tired","excited":"excited","scared":"scared","bored":"bored",
+  "books":"book","cars":"car","children":"child","men":"man","women":"woman","feet":"foot","teeth":"tooth"
+};
+function stemToken(t) {
+  if (IRREGULARS[t]) return IRREGULARS[t];
+  if (t.length > 3 && t.endsWith("ed") && !t.endsWith("eed")) {
+    const stem = t.slice(0, -2);
+    if (stem.endsWith("i")) return stem.slice(0, -1) + "y";
+    if (stem.length >= 2 && stem[stem.length - 1] === stem[stem.length - 2]
+        && !/[aeiou]/.test(stem[stem.length - 1])) return stem.slice(0, -1);
+    return stem;
+  }
+  if (t.length > 4 && t.endsWith("ing")) {
+    const stem = t.slice(0, -3);
+    if (stem.length >= 2 && stem[stem.length - 1] === stem[stem.length - 2]
+        && !/[aeiou]/.test(stem[stem.length - 1])) return stem.slice(0, -1);
+    return stem;
+  }
+  if (t.length > 3 && t.endsWith("ies")) return t.slice(0, -3) + "y";
+  if (t.length > 3 && t.endsWith("es")) {
+    const stem = t.slice(0, -2);
+    if (/(?:s|x|z|ch|sh)$/.test(stem)) return stem;
+    return t.slice(0, -1);
+  }
+  if (t.length > 3 && t.endsWith("s") && !t.endsWith("ss")) return t.slice(0, -1);
+  return t;
+}
+const TIME_WORDS     = new Set(["today","tomorrow","yesterday","now","later"]);
+const WH_WORDS       = new Set(["who","what","where","when","why","how"]);
+const NEGATION_WORDS = new Set(["no","not","never","cannot","cant","none","nothing"]);
+function englishToAslGloss(text) {
+  let expanded = String(text || "").toLowerCase();
+  for (const [cont, expansion] of Object.entries(CONTRACTIONS)) {
+    const pattern = new RegExp("\\b" + cont.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "g");
+    expanded = expanded.replace(pattern, expansion);
+  }
+  expanded = expanded.replace(/\bthank\s+you\b/g, "thankyou");
+  const tokens = expanded.replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
+  const time = [], wh = [], body = [];
+  for (const raw of tokens) {
+    if (/^\d+$/.test(raw)) { body.push(raw); continue; }
+    if (STOPWORDS.has(raw)) continue;
+    const stem = stemToken(raw);
+    if (STOPWORDS.has(stem)) continue;
+    if (TIME_WORDS.has(stem)) time.push(stem);
+    else if (WH_WORDS.has(stem)) wh.push(stem);
+    else body.push(stem);
+  }
+  return [...time, ...body, ...wh];
+}
+
+/* ================================================================
+   8. MOCAP LOADER — now also returns raw (smoothed) pose values
+   ================================================================ */
+function normalizeDominantHand(poses) {
+  if (!Array.isArray(poses) || poses.length === 0) return poses;
+  const activeSide = (a) => Boolean(a && a.u && a.f && (a.f[1] > -0.15 || a.u[1] > -0.82 || a.u[2] > 0.45));
+  const inactiveL = {
+    u: [-0.10, -0.97, 0.22], f: [0.14, -0.82, 0.55], h: [0.16, -0.80, 0.58],
+    palm: [0.90, 0.10, 0.42], curl: [0.35, 0.40, 0.46, 0.52, 0.58]
+  };
+  let rActive = 0, lActive = 0;
+  for (const p of poses) {
+    if (activeSide(p && p.R)) rActive++;
+    if (activeSide(p && p.L)) lActive++;
+  }
+  const mir = (a) => ({
+    u: [-a.u[0], a.u[1], a.u[2]], f: [-a.f[0], a.f[1], a.f[2]],
+    h: [-a.h[0], a.h[1], a.h[2]], palm: [-a.palm[0], a.palm[1], a.palm[2]],
+    curl: Array.isArray(a.curl) ? a.curl.slice() : [0.3, 0.3, 0.35, 0.4, 0.45]
+  });
+  if (lActive >= Math.max(4, Math.floor(poses.length * 0.4)) && rActive <= Math.floor(poses.length * 0.15)) {
+    return poses.map((p) => ({
+      R: p && p.L ? mir(p.L) : mir(inactiveL),
+      L: inactiveL
+    }));
+  }
+  if (rActive >= Math.max(4, Math.floor(poses.length * 0.4)) && lActive === 0) {
+    return poses.map((p) => ({ R: p.R, L: inactiveL }));
+  }
+  return poses;
+}
+
+function trimIdlePadding(poses) {
+  if (!Array.isArray(poses) || poses.length < 12) return poses;
+  const isActive = (p) => {
+    for (const side of ['R', 'L']) {
+      const a = p && p[side];
+      if (!a || !a.u || !a.f) continue;
+      if (a.f[1] > 0.16 && a.u[2] > 0.46) return true;
+    }
+    return false;
+  };
+  let first = -1, last = -1;
+  for (let i = 0; i < poses.length; i++) {
+    if (isActive(poses[i])) {
+      if (first === -1) first = i;
+      last = i;
+    }
+  }
+  if (first === -1 || (last - first + 1) < 6) return poses;
+  return poses.slice(first, last + 1);
+}
+
+function refineChestMocapClip(word, poses) {
+  if (!Array.isArray(poses) || poses.length === 0) return poses;
+  const w = String(word || '').toLowerCase();
+  const renorm = (v) => {
+    const m = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0] / m, v[1] / m, v[2] / m];
+  };
+  if (w === 'hello') {
+    const len = Math.max(1, poses.length - 1);
+    return poses.map((p, i) => {
+      const t = i / len;
+      return {
+        R: {
+          u: renorm([0.20 + t * 0.04, -0.52 + t * 0.04, 0.83]),
+          f: renorm([-0.24 + t * 0.28, 0.78 - t * 0.06, 0.58 + t * 0.08]),
+          h: renorm([-0.14 + t * 0.20, 0.86, 0.45]),
+          palm: renorm([0.08 + t * 0.14, 0.05, 0.99]),
+          curl: [0.12, 0.02, 0.02, 0.02, 0.02]
+        },
+        L: p.L
+      };
+    });
+  }
+  if (w === 'need') {
+    return poses.map((p) => ({
+      R: {
+        u: renorm([0.22, -0.72, 0.66]),
+        f: renorm([-0.14, Math.max(0.24, p.R.f[1] + 0.18), 0.94]),
+        h: renorm(p.R.h ? [p.R.h[0], Math.max(-0.1, p.R.h[1]), Math.max(0.5, p.R.h[2])] : [-0.12, 0.05, 0.99]),
+        palm: renorm([-0.05, -0.75, 0.66]),
+        curl: [0.55, 0.65, 0.78, 0.82, 0.85]
+      },
+      L: p.L
+    }));
+  }
+  if (w === 'my') {
+    return poses.map((p) => ({
+      R: {
+        u: renorm([0.18, -0.78, 0.59]),
+        f: renorm([-0.38, Math.max(0.24, p.R.f[1]), 0.85]),
+        h: renorm([-0.55, 0.78, -0.15]),
+        palm: renorm([-0.35, -0.10, -0.93]),
+        curl: [0.08, 0.02, 0.02, 0.02, 0.04]
+      },
+      L: p.L
+    }));
+  }
+  if (w === 'name') {
+    return poses.map((p) => ({
+      R: {
+        u: renorm([0.18, p.R.u[1], p.R.u[2]]),
+        f: renorm([-0.52, p.R.f[1], 0.78]),
+        h: renorm([-0.62, Math.max(-0.05, p.R.f[1] * 0.65), 0.74]),
+        palm: renorm([-0.55, -0.30, 0.78]),
+        curl: [0.80, 0.00, 0.00, 1.00, 1.00]
+      },
+      L: {
+        u: renorm([-0.18, p.L.u[1], p.L.u[2]]),
+        f: renorm([0.52, Math.min(0.28, Math.max(0.12, p.L.f[1])), 0.80]),
+        h: renorm([0.62, 0.16, 0.76]),
+        palm: renorm([0.55, -0.20, 0.81]),
+        curl: [0.80, 0.00, 0.00, 1.00, 1.00]
+      }
+    }));
+  }
+  return poses;
+}
+
+const MOCAP_CLIP_CACHE = new Map();
+async function getMocapClip(word) {
+  const key = String(word || '').toLowerCase().trim();
+  if (!key) return null;
+  if (MOCAP_CLIP_CACHE.has(key)) return MOCAP_CLIP_CACHE.get(key);
+  try {
+    const res = await fetch(`${MOCAP_BASE}${encodeURIComponent(key)}.json`);
+    if (!res.ok) {
+      MOCAP_CLIP_CACHE.set(key, null);
+      return null;
+    }
+    const data = await res.json();
+    if (!data) {
+      MOCAP_CLIP_CACHE.set(key, null);
+      return null;
+    }
+
+    const fps = data.fps || 24;
+    let frames = [];
+    let rawPoses = null;   // kept for diagnostics
+
+    if (Array.isArray(data.poses) && data.poses.length > 0) {
+      const trimmed = refineChestMocapClip(key, normalizeDominantHand(trimIdlePadding(data.poses)));
+      const smoothed = smoothProceduralSequence(trimmed, fps);
+      frames = bakeProceduralSequence(smoothed, fps);
+      rawPoses = smoothed;
+    } else if (Array.isArray(data.frames) && data.frames.length > 0) {
+      frames = bakePrebakedSequence(data.frames, fps);
+    } else if (Array.isArray(data.keyframes) && data.keyframes.length > 0) {
+      frames = bakePrebakedSequence(data.keyframes, fps);
+    }
+
+    if (frames.length === 0) {
+      MOCAP_CLIP_CACHE.set(key, null);
+      return null;
+    }
+    const clip = { word: (data.word || key).toUpperCase(), fps, frames, rawPoses };
+    MOCAP_CLIP_CACHE.set(key, clip);
+    return clip;
+  } catch (err) {
+    return null;
+  }
+}
+
+const GEMINI_KEY_STORAGE = 'asl_gemini_api_key';
+let serverHasApiKey = false;
+function getStoredGeminiKey() {
+  try { return (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim(); } catch { return ''; }
+}
+function updateAiStatusUI(source) {
+  const hasKey = getStoredGeminiKey().length > 0 || serverHasApiKey;
+  let label = 'Offline Rule Fallback';
+  let active = false;
+  if (source === 'gemini') {
+    label = 'Gemini AI Active';
+    active = true;
+  } else if (hasKey) {
+    label = serverHasApiKey && !getStoredGeminiKey() ? 'Gemini AI Active (Server Key)' : 'Gemini AI Active';
+    active = true;
+  }
+  if (ui.settingsAi) {
+    ui.settingsAi.textContent = label;
+    ui.settingsAi.style.color = active ? '#047857' : '#b45309';
+  }
+}
+
+async function syncServerConfigStatus() {
+  try {
+    const res = await fetch('/api/config-status', { cache: 'no-store' });
+    if (res.ok) {
+      const cfg = await res.json();
+      serverHasApiKey = Boolean(cfg && cfg.has_key);
+      updateAiStatusUI(serverHasApiKey ? 'gemini' : undefined);
+    }
+  } catch (_) {}
+}
+syncServerConfigStatus();
+
+const GLOSS_CLIENT_CACHE = new Map();
+async function fetchGlossMeta(text, durationSec = null, plannerMode = 'complete_asl') {
+  const raw = String(text || '').trim();
+  const modeKey = plannerMode === 'realtime_video' ? 'video' : 'complete';
+  const hasAnyKey = Boolean(getStoredGeminiKey() || serverHasApiKey);
+  const durTag = (modeKey === 'video' && durationSec) ? Number(durationSec).toFixed(1) : 'auto';
+  const key = `v4:${modeKey}:${hasAnyKey ? '1' : '0'}:${durTag}:${raw.toLowerCase()}`;
+  if (GLOSS_CLIENT_CACHE.has(key)) return GLOSS_CLIENT_CACHE.get(key);
+
+  const apiKey = getStoredGeminiKey();
+  try {
+    const res = await fetch('/api/gloss', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: raw, duration_sec: durationSec, mode: plannerMode, api_key: apiKey })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && (Array.isArray(data.actions) || Array.isArray(data.gloss))) {
+        const meta = {
+          mode: data.mode || plannerMode,
+          gloss: Array.isArray(data.gloss) ? data.gloss.map((g) => String(g).toLowerCase()).filter(Boolean) : [],
+          actions: Array.isArray(data.actions) ? data.actions : null,
+          nmm: data.nmm || 'statement',
+          grammarType: data.grammarType || data.expression || 'neutral',
+          negated_indices: Array.isArray(data.negated_indices) ? data.negated_indices : [],
+          source: data.source || 'fallback',
+          cached: Boolean(data.cached)
+        };
+        GLOSS_CLIENT_CACHE.set(key, meta);
+        updateAiStatusUI(meta.source);
+        return meta;
+      }
+    }
+  } catch (_) {}
+
+  const localGloss = englishToAslGloss(raw);
+  const hasWh = localGloss.some((g) => WH_WORDS.has(g));
+  const localNeg = localGloss.reduce((acc, g, idx) => (NEGATION_WORDS.has(g) ? [...acc, idx] : acc), []);
+  const localNmm = hasWh ? 'wh_question' : (raw.endsWith('?') ? 'yes_no_question' : 'statement');
+  const localActions = localGloss.map((g) => {
+    if (GESTURES[g]) return { type: 'sign', gloss: g.toUpperCase() };
+    if (plannerMode === 'realtime_video' && g.length > 4) {
+      return { type: 'display', label: g.charAt(0).toUpperCase() + g.slice(1), category: 'entity', support_gloss: null };
+    }
+    return { type: 'spell', gloss: g.toUpperCase() };
+  });
+  const localMeta = {
+    mode: plannerMode,
+    gloss: localGloss,
+    actions: localActions,
+    nmm: localNmm,
+    grammarType: hasWh ? 'wh_question' : (localNmm === 'yes_no_question' ? 'yn_question' : (localNeg.length > 0 ? 'negation' : 'neutral')),
+    negated_indices: localNeg,
+    source: 'fallback',
+    cached: false
+  };
+  updateAiStatusUI('fallback');
+  return localMeta;
+}
+
+let currentSentenceMeta = { isYesNoQuestion: false, isWhQuestion: false, hasNegation: false, grammarType: 'neutral', negatedIndices: new Set(), source: 'fallback' };
+
+function buildSentenceMeta(meta) {
+  const glosses = meta.gloss || [];
+  const hasWh = meta.nmm === 'wh_question' || meta.grammarType === 'wh_question' || glosses.some((g) => WH_WORDS.has(g));
+  const negatedSet = new Set(meta.negated_indices || []);
+  const hasNeg = negatedSet.size > 0 || meta.grammarType === 'negation' || glosses.some((g) => NEGATION_WORDS.has(g));
+  const isYn = !hasWh && (meta.nmm === 'yes_no_question' || meta.grammarType === 'yn_question');
+  return {
+    isWhQuestion: hasWh,
+    isYesNoQuestion: isYn,
+    hasNegation: hasNeg,
+    grammarType: hasWh ? 'wh_question' : (isYn ? 'yn_question' : (hasNeg ? 'negation' : 'neutral')),
+    negatedIndices: negatedSet,
+    source: meta.source || 'fallback'
+  };
+}
+
+async function processTextToItems(text, preMeta = null, durationSec = null, plannerMode = 'complete_asl') {
+  const meta = preMeta || await fetchGlossMeta(text, durationSec, plannerMode);
+  const sentenceMeta = buildSentenceMeta(meta);
+  currentSentenceMeta = sentenceMeta;
+
+  const actions = Array.isArray(meta.actions) && meta.actions.length > 0
+    ? meta.actions
+    : (meta.gloss || []).map((g) => ({ type: 'sign', gloss: String(g).toUpperCase() }));
+
+  const items = [];
+  const glosses = [];
+
+  for (let ai = 0; ai < actions.length; ai++) {
+    const act = actions[ai] || {};
+    const atype = String(act.type || 'sign').toLowerCase();
+    const negated = sentenceMeta.negatedIndices.has(ai);
+
+    if (atype === 'display' && plannerMode === 'realtime_video') {
+      const label = String(act.label || act.gloss || '').trim();
+      if (!label) continue;
+      const category = String(act.category || 'entity').toLowerCase();
+      const sup = String(act.support_gloss || '').toLowerCase().trim();
+      let supportClip = null;
+      let supportGesture = null;
+      if (sup) {
+        supportClip = await getMocapClip(sup);
+        if (!supportClip) {
+          const procKey = GESTURES[sup] ? sup : KEYWORD_MAP.get(sup);
+          if (procKey && GESTURES[procKey]) supportGesture = GESTURES[procKey];
+        }
+      }
+      glosses.push(sup || label.toLowerCase());
+      items.push({
+        type: 'display',
+        source: supportClip ? 'mocap' : (supportGesture ? 'procedural' : 'rest'),
+        word: label,
+        displayLabel: label,
+        category,
+        supportGloss: sup,
+        supportClip,
+        supportGesture,
+        negated: negated || NEGATION_WORDS.has(sup)
+      });
+      continue;
+    }
+
+    const g = String(act.gloss || act.label || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!g) continue;
+    glosses.push(g);
+    const isNeg = negated || NEGATION_WORDS.has(g);
+
+    if (atype === 'spell') {
+      if (plannerMode === 'realtime_video' && g.length > 4) {
+        items.push({ type: 'display', source: 'rest', word: g, displayLabel: g.charAt(0).toUpperCase() + g.slice(1), category: 'entity', supportClip: null, supportGesture: null, negated: isNeg });
+      } else {
+        items.push({ type: 'fingerspell', source: 'fingerspell', word: g, letters: g, negated: isNeg });
+      }
+      continue;
+    }
+
+    const clip = await getMocapClip(g);
+    if (clip) { items.push({ type: 'mocap', source: 'mocap', word: g, clip, negated: isNeg }); continue; }
+    const procKey = GESTURES[g] ? g : KEYWORD_MAP.get(g);
+    if (procKey && GESTURES[procKey]) { items.push({ type: 'procedural', source: 'procedural', word: g, gesture: GESTURES[procKey], negated: isNeg }); continue; }
+
+    if (plannerMode === 'realtime_video' && g.length > 4) {
+      items.push({ type: 'display', source: 'rest', word: g, displayLabel: g.charAt(0).toUpperCase() + g.slice(1), category: 'entity', supportClip: null, supportGesture: null, negated: isNeg });
+    } else {
+      items.push({ type: 'fingerspell', source: 'fingerspell', word: g, letters: g, negated: isNeg });
+    }
+  }
+  return { glosses, items, sentenceMeta, actions, mode: meta.mode || plannerMode };
+}
+
+/* ================================================================
+   9. TIMELINE — Minimum-Jerk Co-articulation & Distance-Adaptive Pacing
+   ================================================================ */
+function poseAngularDistance(mapA, mapB) {
+  let maxAng = 0;
+  for (const side of ['R', 'L']) {
+    for (const b of [rig[side].upper, rig[side].fore, rig[side].hand]) {
+      if (!b) continue;
+      const qA = mapA.get(b) || b.userData.baseQuat;
+      const qB = mapB.get(b) || b.userData.baseQuat;
+      const ang = 2 * Math.acos(Math.min(1, Math.abs(qA.dot(qB))));
+      if (ang > maxAng) maxAng = ang;
+    }
+  }
+  return maxAng;
+}
+
+function itemBoundaryLocals(item, atEnd) {
+  if (item.type === 'mocap') {
+    const f = item.clip.frames;
+    return atEnd ? f[f.length - 1] : f[0];
+  }
+  if (item.type === 'procedural') {
+    const fr = item.gesture.frames;
+    return poseToLocalQuats(atEnd ? fr[fr.length - 1].pose : fr[0].pose);
+  }
+  if (item.type === 'display') {
+    if (item.supportClip && item.supportClip.frames.length > 0) {
+      const f = item.supportClip.frames;
+      return atEnd ? f[f.length - 1] : f[0];
+    }
+    if (item.supportGesture && item.supportGesture.frames.length > 0) {
+      const fr = item.supportGesture.frames;
+      return poseToLocalQuats(atEnd ? fr[fr.length - 1].pose : fr[0].pose);
+    }
+    return poseToLocalQuats(POSE_REST);
+  }
+  const ch = atEnd ? item.letters[item.letters.length - 1] : item.letters[0];
+  return poseToLocalQuats(makeSpellPose(ch));
+}
+
+function buildTimeline(items, plannerMode = 'complete_asl') {
+  const restLocals = poseToLocalQuats(POSE_REST);
+  const kf = [{ t: 0, locals: restLocals, src: null, label: 'Ready', itemIndex: -1, word: 'REST', type: 'rest' }];
+  let t = 0;
+  let prevLocals = restLocals;
+
+  for (let idx = 0; idx < items.length; idx++) {
+    const item = items[idx];
+    const entryLocals = itemBoundaryLocals(item, false);
+    const dist = poseAngularDistance(prevLocals, entryLocals);
+    // Adaptive co-articulation transition duration (tighter in realtime_video to fit fast caption windows)
+    const transDur = plannerMode === 'realtime_video'
+      ? Math.max(0.14, Math.min(0.22, 0.14 + dist * 0.08))
+      : Math.max(0.22, Math.min(0.38, 0.20 + dist * 0.12));
+    t += transDur;
+
+    if (item.type === 'mocap') {
+      const dt = 1.0 / item.clip.fps;
+      const n = item.clip.frames.length;
+      for (let f = 0; f < n; f++) {
+        kf.push({
+          t: t + f * dt,
+          locals: item.clip.frames[f],
+          src: item.clip.rawPoses ? item.clip.rawPoses[f] : null,
+          label: item.word.toUpperCase(), itemIndex: idx, word: item.word, type: 'mocap'
+        });
+      }
+      t += Math.max(n - 1, 1) * dt;
+    } else if (item.type === 'procedural') {
+      const g = item.gesture;
+      const n = g.frames.length;
+      for (let fi = 0; fi < n; fi++) {
+        const fr = g.frames[fi];
+        const baked = poseToLocalQuats(fr.pose);
+        kf.push({ t, locals: baked, src: fr.pose, label: g.name, itemIndex: idx, word: item.word, type: 'procedural' });
+        t += fr.hold;
+        kf.push({ t, locals: baked, src: fr.pose, label: g.name, itemIndex: idx, word: item.word, type: 'procedural' });
+        if (fi < n - 1) t += 0.18;
+      }
+    } else if (item.type === 'display') {
+      const dispHold = plannerMode === 'realtime_video' ? 0.34 : 0.45;
+      if (item.supportClip && item.supportClip.frames.length > 0 && String(item.supportWord || '').toLowerCase() !== 'person') {
+        const n = item.supportClip.frames.length;
+        const maxSteps = Math.min(n, 14);
+        const dt = dispHold / Math.max(1, maxSteps - 1);
+        for (let f = 0; f < maxSteps; f++) {
+          const srcIdx = Math.min(n - 1, Math.floor((f / Math.max(1, maxSteps - 1)) * (n - 1)));
+          kf.push({
+            t: t + f * dt,
+            locals: item.supportClip.frames[srcIdx],
+            src: item.supportClip.rawPoses ? item.supportClip.rawPoses[srcIdx] : null,
+            label: item.displayLabel,
+            displayLabel: item.displayLabel,
+            category: item.category,
+            itemIndex: idx,
+            word: item.displayLabel,
+            type: 'display'
+          });
+        }
+        t += dispHold;
+      } else if (item.supportGesture && item.supportGesture.frames.length > 0) {
+        const fr = item.supportGesture.frames[0];
+        const baked = poseToLocalQuats(fr.pose);
+        kf.push({ t, locals: baked, src: fr.pose, label: item.displayLabel, displayLabel: item.displayLabel, category: item.category, itemIndex: idx, word: item.displayLabel, type: 'display' });
+        t += dispHold;
+        kf.push({ t, locals: baked, src: fr.pose, label: item.displayLabel, displayLabel: item.displayLabel, category: item.category, itemIndex: idx, word: item.displayLabel, type: 'display' });
+      } else {
+        const restBaked = poseToLocalQuats(POSE_REST);
+        kf.push({ t, locals: restBaked, src: POSE_REST, label: item.displayLabel, displayLabel: item.displayLabel, category: item.category, itemIndex: idx, word: item.displayLabel, type: 'display' });
+        t += dispHold;
+        kf.push({ t, locals: restBaked, src: POSE_REST, label: item.displayLabel, displayLabel: item.displayLabel, category: item.category, itemIndex: idx, word: item.displayLabel, type: 'display' });
+      }
+    } else if (item.type === 'fingerspell') {
+      let accum = '';
+      const letterHold = plannerMode === 'complete_asl' ? 0.24 : 0.17;
+      for (let li = 0; li < item.letters.length; li++) {
+        const ch = item.letters[li];
+        accum += ch.toUpperCase();
+        const pose = makeSpellPose(ch, li);
+        const baked = poseToLocalQuats(pose);
+        const label = `${item.word.toUpperCase()} [${accum}]`;
+        kf.push({ t, locals: baked, src: pose, label, itemIndex: idx, word: item.word, type: 'fingerspell' });
+        t += letterHold;
+        kf.push({ t, locals: baked, src: pose, label, itemIndex: idx, word: item.word, type: 'fingerspell' });
+        if (li < item.letters.length - 1) {
+          const pulsePose = makeSpellPulsePose(ch, li);
+          const pulseBaked = poseToLocalQuats(pulsePose);
+          t += 0.05;
+          kf.push({ t, locals: pulseBaked, src: pulsePose, label, itemIndex: idx, word: item.word, type: 'fingerspell' });
+          t += 0.05;
+        } else {
+          t += 0.10;
+        }
+      }
+    }
+    prevLocals = itemBoundaryLocals(item, true);
+  }
+
+  t += 0.58;
+  kf.push({ t, locals: restLocals, src: null, label: 'Idle', itemIndex: -1, word: 'REST', type: 'rest' });
+  return kf;
+}
+
+let TIMELINE = [];
+let TOTAL_TIME = 0;
+
+/* Lerp the src pose values (vectors + curls) for display. */
+function lerpSrc(a, b, u) {
+  if (!a && !b) return null;
+  if (!a) return b;
+  if (!b) return a;
+  const out = {};
+  for (const side of ['R', 'L']) {
+    const A = a[side], B = b[side];
+    if (!A || !B) { out[side] = A || B; continue; }
+    const uA = toV3(A.u), uB = toV3(B.u);
+    const fA = toV3(A.f), fB = toV3(B.f);
+    const hA = toV3(A.h), hB = toV3(B.h);
+    const pA = toV3(A.palm), pB = toV3(B.palm);
+    const lerpV = (va, vb) => {
+      const r = va.clone().lerp(vb, u);
+      if (r.lengthSq() < 1e-8) r.copy(u < 0.5 ? va : vb);
+      return r.normalize();
+    };
+    out[side] = {
+      u: lerpV(uA, uB), f: lerpV(fA, fB), h: lerpV(hA, hB), palm: lerpV(pA, pB),
+      curl: A.curl.map((c, i) => c + (B.curl[i] - c) * u),
+    };
+  }
+  return out;
+}
+
+function syncEntityDisplayPill(sample) {
+  const pill = $('entityDisplayPill');
+  if (!pill) return;
+  if (sample && sample.type === 'display' && (sample.displayLabel || sample.word)) {
+    const iconMap = { person: '👤', place: '📍', spell: '✨', brand: '🏷️', entity: '✨' };
+    const icon = iconMap[sample.category] || '✨';
+    pill.textContent = `${icon} ${sample.displayLabel || sample.word}`;
+    pill.classList.add('show');
+  } else {
+    pill.textContent = '';
+    pill.classList.remove('show');
+  }
+}
+
+function sampleTimeline(t, timeline = TIMELINE) {
+  if (!timeline || timeline.length === 0) {
+    const idle = { locals: REST_LOCALS || poseToLocalQuats(POSE_REST), src: POSE_REST, label: 'Idle', itemIndex: -1, word: 'REST', type: 'rest' };
+    syncEntityDisplayPill(idle);
+    return idle;
+  }
+  if (t <= timeline[0].t) {
+    syncEntityDisplayPill(timeline[0]);
+    return timeline[0];
+  }
+  for (let i = 0; i < timeline.length - 1; i++) {
+    const a = timeline[i], b = timeline[i + 1];
+    if (t >= a.t && t <= b.t) {
+      const dur = b.t - a.t;
+      let u = dur > 1e-6 ? (t - a.t) / dur : 1;
+      const isCoArticulation = (a.type !== 'mocap' || b.type !== 'mocap' || a.itemIndex !== b.itemIndex || a.word !== b.word);
+      // 5th-order minimum-jerk velocity profile s(u) = u^3 * (10 - 15u + 6u^2) on co-articulation transitions
+      if (isCoArticulation) {
+        u = u * u * u * (10 + u * (-15 + 6 * u));
+      }
+      const blended = blendLocals(a.locals, b.locals, u, isCoArticulation);
+      const src = lerpSrc(a.src, b.src, u);
+      const activeDisplay = (b.type === 'display' && (u > 0.12 || a.type === 'display')) ? b : (a.type === 'display' && u <= 0.88 ? a : null);
+      const sample = {
+        locals: blended, src, label: (activeDisplay || b).label, itemIndex: (activeDisplay || b).itemIndex,
+        word: (activeDisplay || b).word, type: activeDisplay ? 'display' : b.type,
+        displayLabel: (activeDisplay ? (activeDisplay.displayLabel || activeDisplay.word) : (b.displayLabel || null)),
+        category: (activeDisplay ? activeDisplay.category : (b.category || null))
+      };
+      syncEntityDisplayPill(sample);
+      return sample;
+    }
+  }
+  const last = timeline[timeline.length - 1];
+  syncEntityDisplayPill(last);
+  return last;
+}
+
+function applyLocalQuats(locals) {
+  for (const b of DRIVEN_BONES) {
+    const q = locals.get(b) || b.userData.baseQuat;
+    if (Number.isFinite(q.x) && Number.isFinite(q.y) && Number.isFinite(q.z) && Number.isFinite(q.w)) {
+      b.quaternion.copy(q);
+    } else {
+      b.quaternion.copy(b.userData.baseQuat);
+    }
+  }
+}
+
+function blendLocals(mapA, mapB, u, coArticulating = false) {
+  let uDistal = u;
+  if (coArticulating && u > 0 && u < 1) {
+    const rawLag = Math.max(0, Math.min(1, (u - 0.08) / 0.92));
+    uDistal = rawLag * rawLag * rawLag * (10 + rawLag * (-15 + 6 * rawLag));
+  }
+  for (const b of DRIVEN_BONES) {
+    const qA = mapA.get(b) || b.userData.baseQuat;
+    const qBraw = mapB.get(b) || b.userData.baseQuat;
+    const target = BLEND_POOL.get(b);
+    const alpha = isGrossArmBone(b) ? u : uDistal;
+    if (qA.dot(qBraw) < 0) {
+      _scratchQ.set(-qBraw.x, -qBraw.y, -qBraw.z, -qBraw.w);
+      target.slerpQuaternions(qA, _scratchQ, alpha);
+    } else {
+      target.slerpQuaternions(qA, qBraw, alpha);
+    }
+  }
+  return BLEND_POOL;
+}
+
+/* ================================================================
+   10. LOAD MODEL (section renumbered — jitter tracking removed)
+   ================================================================ */
+
+const anim = { playing: false, start: 0 };
+let mediaSyncActive = false;
+let currentGlosses = [];
+let currentSrc = null;
+let REST_LOCALS = null;
+
+const VRM_HUMANOID_MAP = {
+  Shoulder: ['arm', 'shoulder'],
+  UpperArm: ['arm', 'upper'], LowerArm: ['arm', 'fore'], Hand: ['arm', 'hand'],
+  ThumbMetacarpal: ['finger', 0, 0], ThumbProximal: ['finger', 0, 1], ThumbIntermediate: ['finger', 0, 1], ThumbDistal: ['finger', 0, 2],
+  IndexProximal: ['finger', 1, 0], IndexIntermediate: ['finger', 1, 1], IndexDistal: ['finger', 1, 2],
+  MiddleProximal: ['finger', 2, 0], MiddleIntermediate: ['finger', 2, 1], MiddleDistal: ['finger', 2, 2],
+  RingProximal: ['finger', 3, 0], RingIntermediate: ['finger', 3, 1], RingDistal: ['finger', 3, 2],
+  LittleProximal: ['finger', 4, 0], LittleIntermediate: ['finger', 4, 1], LittleDistal: ['finger', 4, 2],
+};
+
+function initBodyAndFaceRig() {
+  const byName = new Map();
+  for (const b of allBones) byName.set(b.name.toLowerCase(), b);
+  const pick = (...names) => {
+    for (const n of names) { if (byName.has(n)) return byName.get(n); }
+    return null;
+  };
+  bodyRig.hip      = bodyRig.hip      || pick('hip', 'hips', 'pelvis');
+  bodyRig.spine1   = bodyRig.spine1   || pick('spine_01', 'spine', 'spine1');
+  bodyRig.spine2   = bodyRig.spine2   || pick('spine_02', 'chest', 'spine2');
+  bodyRig.spine3   = bodyRig.spine3   || pick('spine_03', 'upperchest', 'spine3');
+  bodyRig.neck     = bodyRig.neck     || pick('neck');
+  bodyRig.head     = bodyRig.head     || pick('head');
+  bodyRig.eyeL     = bodyRig.eyeL     || pick('eye_l', 'lefteye');
+  bodyRig.eyeR     = bodyRig.eyeR     || pick('eye_r', 'righteye');
+  bodyRig.eyelidL  = bodyRig.eyelidL  || pick('eyelid_l');
+  bodyRig.eyelidR  = bodyRig.eyelidR  || pick('eyelid_r');
+  bodyRig.eyebrowL = bodyRig.eyebrowL || pick('eyebrow_l');
+  bodyRig.eyebrowR = bodyRig.eyebrowR || pick('eyebrow_r');
+  bodyRig.jaw      = bodyRig.jaw      || pick('jaw');
+  bodyRig.mouthL   = bodyRig.mouthL   || pick('mouth_l');
+  bodyRig.mouthR   = bodyRig.mouthR   || pick('mouth_r');
+
+  model.updateMatrixWorld(true);
+  for (const b of Object.values(bodyRig)) {
+    if (!b) continue;
+    if (!b.userData.baseQuat) b.userData.baseQuat = b.quaternion.clone();
+    if (!b.userData.basePos)  b.userData.basePos  = b.position.clone();
+    if (!b.userData.bindWorldQ) b.userData.bindWorldQ = b.getWorldQuaternion(new THREE.Quaternion());
+    const wqInv = b.userData.bindWorldQ.clone().invert();
+    b.userData.locPitch = new THREE.Vector3(-1, 0, 0).applyQuaternion(wqInv).normalize();
+    b.userData.locYaw   = new THREE.Vector3( 0, 1, 0).applyQuaternion(wqInv).normalize();
+    b.userData.locRoll  = new THREE.Vector3( 0, 0,-1).applyQuaternion(wqInv).normalize();
+    if (b.parent && b.parent.isBone) {
+      const pInv = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+      b.userData.parentWorldUp = new THREE.Vector3(0, 1, 0).applyQuaternion(pInv).normalize();
+    }
+  }
+}
+
+const lifeState = {
+  lastMs: 0,
+  nextBlinkAt: 1.4,
+  blinkStart: -10,
+  doubleBlink: false,
+  lastItemIndex: -2,
+  signPulseAt: -10,
+  signPulseDir: 1,
+  spinePitch: 0, spineYaw: 0, spineRoll: 0,
+  headPitch: 0, headYaw: 0, headRoll: 0,
+  eyeYaw: 0, eyePitch: 0,
+  brow: 0, smile: 0.42, jaw: 0,
+};
+
+const _lifeQ1 = new THREE.Quaternion();
+const _lifeQ2 = new THREE.Quaternion();
+const _lifeQ3 = new THREE.Quaternion();
+
+function applyEulerOverlay(bone, pitch, yaw, roll) {
+  if (!bone || !bone.userData.baseQuat) return;
+  bone.quaternion.copy(bone.userData.baseQuat);
+  if (Math.abs(pitch) > 1e-5) {
+    _lifeQ1.setFromAxisAngle(bone.userData.locPitch, pitch);
+    bone.quaternion.multiply(_lifeQ1);
+  }
+  if (Math.abs(yaw) > 1e-5) {
+    _lifeQ2.setFromAxisAngle(bone.userData.locYaw, yaw);
+    bone.quaternion.multiply(_lifeQ2);
+  }
+  if (Math.abs(roll) > 1e-5) {
+    _lifeQ3.setFromAxisAngle(bone.userData.locRoll, roll);
+    bone.quaternion.multiply(_lifeQ3);
+  }
+}
+
+function applyBoneLift(bone, meters) {
+  if (!bone || !bone.userData.basePos || !bone.userData.parentWorldUp) return;
+  bone.position.copy(bone.userData.basePos).addScaledVector(bone.userData.parentWorldUp, meters);
+}
+
+function applyHumanLife(nowMs, sample) {
+  if (!model || !bodyRig.head) return;
+  const nowSec = nowMs * 0.001;
+  const dt = lifeState.lastMs ? Math.max(0, Math.min(0.05, (nowMs - lifeState.lastMs) * 0.001)) : 0.016;
+  lifeState.lastMs = nowMs;
+
+  // 1. Physiological breathing (~0.25 Hz) + subtle organic posture sway
+  const breath = Math.sin(nowSec * 1.60) * 1.15 + Math.sin(nowSec * 0.80) * 0.28;
+  const isHoldPose = !anim.playing && diagnosticHoldState === 'test';
+
+  let tSpinePitch = isHoldPose ? 0.0 : (-breath * 0.058 + 0.012);
+  let tSpineYaw   = isHoldPose ? 0.0 : (Math.sin(nowSec * 0.52) * 0.042);
+  let tSpineRoll  = isHoldPose ? 0.0 : (Math.cos(nowSec * 0.37) * 0.030);
+
+  let tHeadPitch  = isHoldPose ? 0.0 : (breath * 0.026 + Math.sin(nowSec * 0.85) * 0.030);
+  let tHeadYaw    = isHoldPose ? 0.0 : (Math.sin(nowSec * 0.43) * 0.052);
+  let tHeadRoll   = isHoldPose ? 0.0 : (Math.cos(nowSec * 0.61) * 0.040);
+
+  let tEyeYaw     = Math.sin(nowSec * 0.68) * 0.032 + Math.sin(nowSec * 2.1) * 0.010;
+  let tEyePitch   = Math.cos(nowSec * 0.52) * 0.020;
+  let tBrow       = 0.0;
+  let tSmile      = 0.44;
+  let tJaw        = 0.0;
+  let tLidOffset  = -0.06; // negative locPitch moves upper eyelid downward slightly for relaxed natural eye opening
+
+  // 2. Active ASL non-manual grammar & natural expressive engagement
+  const isSigningActive = Boolean((anim.playing || mediaSyncActive) && sample);
+  if (isSigningActive) {
+    if (sample.type !== 'rest' && sample.itemIndex !== undefined && sample.itemIndex !== lifeState.lastItemIndex) {
+      lifeState.lastItemIndex = sample.itemIndex;
+      lifeState.signPulseAt = nowSec;
+      lifeState.signPulseDir = (sample.itemIndex % 2 === 0 ? 1 : -1);
+    }
+    const pulseAge = nowSec - lifeState.signPulseAt;
+    const signPulse = (pulseAge >= 0 && pulseAge < 0.55)
+      ? Math.exp(-pulseAge * 6.0) * Math.sin(Math.min(1, pulseAge / 0.22) * Math.PI)
+      : 0;
+
+    const w = (sample.word || '').toLowerCase();
+    const isWhWord = WH_WORDS.has(w);
+    const isNegWord = NEGATION_WORDS.has(w) || Boolean(currentSentenceMeta.negatedIndices && currentSentenceMeta.negatedIndices.has(sample.itemIndex));
+    const isYesNoCtx = currentSentenceMeta.isYesNoQuestion && sample.type !== 'rest';
+    const isWhLead = currentSentenceMeta.isWhQuestion && sample.type !== 'rest';
+    const isWhCtx = (isWhWord || (currentSentenceMeta.isWhQuestion && sample.itemIndex >= 0 && sample.itemIndex === currentGlosses.length - 1));
+    const isWarm = (w === 'hello' || w === 'thankyou' || w === 'good' || w === 'please');
+
+    // Visible torso follow-through + workspace lean toward dominant signing hand + sign-onset chest/head nod
+    const domX = (sample.src && sample.src.R && sample.src.R.f) ? toV3(sample.src.R.f).x : 0;
+    tSpinePitch += 0.074 + signPulse * 0.032 + Math.sin(nowSec * 2.2) * 0.024;
+    tSpineYaw   += (sample.type === 'fingerspell' ? -0.095 : -0.072) + domX * 0.055 + Math.sin(nowSec * 1.4) * 0.030;
+    tSpineRoll  += Math.cos(nowSec * 1.6) * 0.026 + domX * 0.025 + signPulse * 0.025 * lifeState.signPulseDir;
+    tHeadPitch  += signPulse * 0.090;
+    tHeadRoll   += signPulse * 0.062 * lifeState.signPulseDir;
+
+    // Subtle natural mouthing / jaw cadence while signing (negative locPitch opens jaw downward)
+    if (sample.type !== 'rest') {
+      tJaw = -(0.015 + Math.max(0, Math.sin(nowSec * 5.2)) * 0.032);
+    }
+
+    if (w === 'yes') {
+      tHeadPitch += 0.11 + Math.sin(nowSec * 8.5) * 0.10;
+      tSmile = 0.65;
+      tBrow = 0.35;
+    } else if (isNegWord) {
+      // Negation ("no", "not", "never", "cannot", "dont"): horizontal head shake + furrowed brows
+      tHeadYaw += Math.sin(nowSec * 10.5) * 0.15;
+      tBrow = -0.95;
+      tSmile = 0.0;
+      tLidOffset = -0.10;
+    } else if (isWhCtx) {
+      // WH-Question peak: strongly furrowed eyebrows downward, slight squint, forward head tilt
+      tSpinePitch += 0.045;
+      tHeadPitch  += 0.165;
+      tHeadRoll   += 0.160;
+      tHeadYaw    += 0.060;
+      tBrow = -1.25;
+      tSmile = 0.02;
+      tLidOffset = -0.20;
+    } else if (isWhLead) {
+      // Earlier clause in a WH-question: begin furrowing brows & slight inquisitive forward lean
+      tHeadPitch += 0.095;
+      tHeadRoll  += 0.090;
+      tBrow = -0.75;
+      tSmile = 0.06;
+      tLidOffset = -0.12;
+    } else if (isYesNoCtx) {
+      // Yes/No Question: raised eyebrows, slightly widened eyes, gentle forward lean
+      tHeadPitch += 0.095;
+      tHeadRoll  -= 0.050;
+      tBrow = 0.95;
+      tSmile = 0.25;
+      tLidOffset = +0.04;
+    } else if (isWarm) {
+      tHeadPitch += 0.08 + Math.sin(nowSec * 3.0) * 0.03;
+      tHeadRoll  -= 0.065;
+      tBrow = 0.72;
+      tSmile = 0.78;
+    } else if (sample.type === 'fingerspell') {
+      tHeadYaw   -= 0.085;
+      tHeadPitch += 0.045;
+      tHeadRoll  += 0.055;
+      tEyeYaw    -= 0.055;
+      tEyePitch  -= 0.030;
+      tBrow = 0.22;
+      tSmile = 0.30;
+    } else if (sample.type !== 'rest') {
+      tHeadPitch += 0.045 + Math.sin(nowSec * 2.8) * 0.040;
+      tHeadYaw   += Math.sin(nowSec * 1.7) * 0.048;
+      tHeadRoll  += Math.cos(nowSec * 2.1) * 0.036;
+      tBrow = 0.20 + Math.sin(nowSec * 2.6) * 0.12;
+      tSmile = 0.44;
+    }
+  }
+
+  // Smooth exponential damping
+  const kBody = 1 - Math.exp(-dt * 4.8);
+  const kHead = 1 - Math.exp(-dt * 6.2);
+  const kFace = 1 - Math.exp(-dt * 11.0);
+  const kEye  = 1 - Math.exp(-dt * 14.0);
+
+  lifeState.spinePitch += (tSpinePitch - lifeState.spinePitch) * kBody;
+  lifeState.spineYaw   += (tSpineYaw   - lifeState.spineYaw)   * kBody;
+  lifeState.spineRoll  += (tSpineRoll  - lifeState.spineRoll)  * kBody;
+  lifeState.headPitch  += (tHeadPitch  - lifeState.headPitch)  * kHead;
+  lifeState.headYaw    += (tHeadYaw    - lifeState.headYaw)    * kHead;
+  lifeState.headRoll   += (tHeadRoll   - lifeState.headRoll)   * kHead;
+  lifeState.eyeYaw     += (tEyeYaw     - lifeState.eyeYaw)     * kEye;
+  lifeState.eyePitch   += (tEyePitch   - lifeState.eyePitch)   * kEye;
+  lifeState.brow       += (tBrow       - lifeState.brow)       * kFace;
+  lifeState.smile      += (tSmile      - lifeState.smile)      * kFace;
+  lifeState.jaw        += (tJaw        - lifeState.jaw)        * kFace;
+  lifeState.lidRest     = (lifeState.lidRest ?? -0.06) + (tLidOffset - (lifeState.lidRest ?? -0.06)) * kFace;
+
+  applyEulerOverlay(bodyRig.spine1, lifeState.spinePitch * 0.30, lifeState.spineYaw * 0.30, lifeState.spineRoll * 0.30);
+  applyEulerOverlay(bodyRig.spine2, lifeState.spinePitch * 0.40, lifeState.spineYaw * 0.40, lifeState.spineRoll * 0.40);
+  applyEulerOverlay(bodyRig.spine3, lifeState.spinePitch * 0.30, lifeState.spineYaw * 0.30, lifeState.spineRoll * 0.30);
+  applyEulerOverlay(bodyRig.neck,   lifeState.headPitch  * 0.40, lifeState.headYaw  * 0.40, lifeState.headRoll  * 0.40);
+  applyEulerOverlay(bodyRig.head,   lifeState.headPitch  * 0.60, lifeState.headYaw  * 0.60, lifeState.headRoll  * 0.60);
+
+  // Subtle living shoulder breathing lift + gentle hand float
+  if (!isHoldPose) {
+    const fAmp = !anim.playing ? 0.012 : (sample && sample.type === 'procedural' ? 0.016 : 0);
+    for (const side of ['R', 'L']) {
+      const r = rig[side];
+      if (r.shoulder && r.shoulder.userData.axElev) {
+        _lifeQ1.setFromAxisAngle(r.shoulder.userData.axElev, breath * 0.044);
+        r.shoulder.quaternion.multiply(_lifeQ1);
+      }
+      if (fAmp > 0 && r.hand && r.hand.userData.baseQuat) {
+        _lifeQ2.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.sin(nowSec * 2.1 + (side === 'L' ? 0.8 : 0)) * fAmp);
+        r.hand.quaternion.multiply(_lifeQ2);
+      }
+    }
+  }
+
+  // 3. Natural eye blinking: randomized 2.8s-5.5s intervals with ~140ms smooth close/open curve
+  if (nowSec >= lifeState.nextBlinkAt) {
+    lifeState.blinkStart = nowSec;
+    if (!lifeState.doubleBlink && Math.random() < 0.18) {
+      lifeState.doubleBlink = true;
+      lifeState.nextBlinkAt = nowSec + 0.28;
+    } else {
+      lifeState.doubleBlink = false;
+      lifeState.nextBlinkAt = nowSec + 2.8 + Math.random() * 2.7;
+    }
+  }
+  let blink = 0;
+  const elapsedBlink = nowSec - lifeState.blinkStart;
+  if (elapsedBlink >= 0 && elapsedBlink < 0.14) {
+    if (elapsedBlink < 0.045) {
+      blink = Math.sin((elapsedBlink / 0.045) * (Math.PI * 0.5));
+    } else if (elapsedBlink < 0.080) {
+      blink = 1.0;
+    } else {
+      blink = Math.cos(((elapsedBlink - 0.080) / 0.060) * (Math.PI * 0.5));
+    }
+  }
+  const lidAng = lifeState.lidRest - blink * 0.80;
+  applyEulerOverlay(bodyRig.eyelidL, lidAng, 0, 0);
+  applyEulerOverlay(bodyRig.eyelidR, lidAng, 0, 0);
+  if (model && model.traverse) {
+    model.traverse((obj) => {
+      if (obj.isMesh && obj.morphTargetDictionary && obj.morphTargetInfluences) {
+        const idx = obj.morphTargetDictionary.blink ?? obj.morphTargetDictionary.Fcl_EYE_Close;
+        if (typeof idx === 'number') obj.morphTargetInfluences[idx] = blink;
+      }
+    });
+  }
+
+  // 4. Subtle eye gaze
+  applyEulerOverlay(bodyRig.eyeL, lifeState.eyePitch, lifeState.eyeYaw, 0);
+  applyEulerOverlay(bodyRig.eyeR, lifeState.eyePitch, lifeState.eyeYaw, 0);
+
+  // 5. Verified zero-sink eyebrow expression: keep pitch = 0 so brows never sink into forehead; drive locRoll + vertical lift
+  const browVal = lifeState.brow;
+  applyEulerOverlay(bodyRig.eyebrowL, 0, 0, -browVal * 0.36);
+  applyEulerOverlay(bodyRig.eyebrowR, 0, 0,  browVal * 0.36);
+  applyBoneLift(bodyRig.eyebrowL, browVal * 0.0052);
+  applyBoneLift(bodyRig.eyebrowR, browVal * 0.0052);
+
+  // Mouth corners & subtle jaw articulation (negative locPitch opens jaw downward)
+  const smileAng = lifeState.smile * 0.28;
+  applyEulerOverlay(bodyRig.mouthL, 0, 0,  smileAng);
+  applyEulerOverlay(bodyRig.mouthR, 0, 0, -smileAng);
+  applyBoneLift(bodyRig.mouthL, lifeState.smile * 0.0020);
+  applyBoneLift(bodyRig.mouthR, lifeState.smile * 0.0020);
+  applyEulerOverlay(bodyRig.jaw, lifeState.jaw - lifeState.smile * 0.008, 0, 0);
+
+  updateTelemetrySample(nowMs, dt, lidAng);
+}
+
+/* ================================================================
+   13. ZERO-UI RUNTIME TELEMETRY HOOK (window.__aslTelemetry)
+   ================================================================ */
+const _tel = {
+  active: false,
+  frames: 0,
+  nanCount: 0,
+  dtSum: 0,
+  minFps: Infinity,
+  prevQ: new Map(),
+  prevStep: new Map(),
+  maxStepDeg: {},
+  maxJerkDeg: {},
+  peakNmm: { browMin: 0, browMax: 0, lidMin: 0, lidMax: -1, jawMin: 0, headPitchMax: 0, headYawAbsMax: 0, smileMax: 0 },
+};
+
+function updateTelemetrySample(nowMs, dt, lidAng) {
+  if (!_tel.active) return;
+  _tel.frames++;
+  _tel.dtSum += dt;
+  const fps = dt > 1e-4 ? 1 / dt : 60;
+  if (fps < _tel.minFps) _tel.minFps = fps;
+
+  for (const b of DRIVEN_BONES) {
+    const q = b.quaternion;
+    if (!isFinite(q.x) || !isFinite(q.y) || !isFinite(q.z) || !isFinite(q.w)) _tel.nanCount++;
+  }
+  for (const b of Object.values(bodyRig)) {
+    if (!b) continue;
+    const q = b.quaternion;
+    if (!isFinite(q.x) || !isFinite(q.y) || !isFinite(q.z) || !isFinite(q.w)) _tel.nanCount++;
+  }
+
+  for (const side of ['R', 'L']) {
+    for (const part of ['shoulder', 'upper', 'fore', 'foreTwist', 'hand']) {
+      const b = rig[side][part];
+      if (!b) continue;
+      const key = `${side}_${part}`;
+      const q = b.quaternion;
+      const prev = _tel.prevQ.get(key);
+      if (prev) {
+        const angDeg = 2 * Math.acos(Math.min(1, Math.abs(prev.dot(q)))) * (180 / Math.PI);
+        _tel.maxStepDeg[key] = Math.max(_tel.maxStepDeg[key] || 0, angDeg);
+        const pStep = _tel.prevStep.get(key);
+        if (pStep !== undefined) {
+          const jerk = Math.abs(angDeg - pStep);
+          _tel.maxJerkDeg[key] = Math.max(_tel.maxJerkDeg[key] || 0, jerk);
+        }
+        _tel.prevStep.set(key, angDeg);
+      }
+      _tel.prevQ.set(key, q.clone());
+    }
+  }
+
+  const pn = _tel.peakNmm;
+  pn.browMin = Math.min(pn.browMin, lifeState.brow);
+  pn.browMax = Math.max(pn.browMax, lifeState.brow);
+  pn.lidMin  = Math.min(pn.lidMin, lidAng);
+  pn.lidMax  = Math.max(pn.lidMax, lidAng);
+  pn.jawMin  = Math.min(pn.jawMin, lifeState.jaw);
+  pn.headPitchMax  = Math.max(pn.headPitchMax, lifeState.headPitch);
+  pn.headYawAbsMax = Math.max(pn.headYawAbsMax, Math.abs(lifeState.headYaw));
+  pn.smileMax = Math.max(pn.smileMax, lifeState.smile);
+}
+
+window.__aslTelemetry = {
+  start() {
+    _tel.active = true; _tel.frames = 0; _tel.nanCount = 0; _tel.dtSum = 0; _tel.minFps = Infinity;
+    _tel.prevQ.clear(); _tel.prevStep.clear(); _tel.maxStepDeg = {}; _tel.maxJerkDeg = {};
+    _tel.peakNmm = { browMin: 0, browMax: 0, lidMin: 0, lidMax: -1, jawMin: 0, headPitchMax: 0, headYawAbsMax: 0, smileMax: 0 };
+  },
+  stop() { _tel.active = false; return this.report(); },
+  report() {
+    return {
+      frames: _tel.frames,
+      nanCount: _tel.nanCount,
+      avgFps: _tel.dtSum > 0 ? +(_tel.frames / _tel.dtSum).toFixed(1) : 0,
+      minFps: _tel.minFps < Infinity ? +_tel.minFps.toFixed(1) : 0,
+      maxStepDeg: _tel.maxStepDeg,
+      maxJerkDeg: _tel.maxJerkDeg,
+      peakNmm: _tel.peakNmm,
+    };
+  },
+};
+
+async function collectVrmBones(gltf) {
+  const parser = gltf && gltf.parser;
+  const ext = parser && parser.json && parser.json.extensions;
+  if (!ext) return;
+
+  const entries = [];
+  if (ext.VRMC_vrm && ext.VRMC_vrm.humanoid && ext.VRMC_vrm.humanoid.humanBones) {
+    for (const [k, v] of Object.entries(ext.VRMC_vrm.humanoid.humanBones)) {
+      if (v && typeof v.node === 'number') entries.push([k, v.node]);
+    }
+  } else if (ext.VRM && ext.VRM.humanoid && Array.isArray(ext.VRM.humanoid.humanBones)) {
+    for (const b of ext.VRM.humanoid.humanBones) {
+      if (b && b.bone && typeof b.node === 'number') entries.push([b.bone, b.node]);
+    }
+  }
+
+  for (const [boneKey, nodeIdx] of entries) {
+    const m = boneKey.match(/^(left|right)(.+)$/i);
+    if (!m) continue;
+    const side = m[1].toLowerCase() === 'right' ? 'R' : 'L';
+    const suffix = m[2].charAt(0).toUpperCase() + m[2].slice(1);
+    const spec = VRM_HUMANOID_MAP[suffix];
+    if (!spec) continue;
+    const obj = await parser.getDependency('node', nodeIdx);
+    if (!obj) continue;
+    if (spec[0] === 'arm') {
+      if (!rig[side][spec[1]]) rig[side][spec[1]] = obj;
+    } else if (spec[0] === 'finger') {
+      if (!rig[side].fingers[spec[1]][spec[2]]) rig[side].fingers[spec[1]][spec[2]] = obj;
+    }
+  }
+}
+
+/* ---- Procedural 512x512 Micro-Normal & Roughness Maps + PBR Material Upgrade ---- */
+const PBR_TEXTURES = [];
+
+function buildTileableMaps(kind, size = 512, repeat = 14) {
+  const height = new Float32Array(size * size);
+  let seed = kind.split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 1337);
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) | 0;
+    return ((seed >>> 0) / 4294967296);
+  };
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      let h = 0.5;
+      if (kind === 'skin') {
+        // Smooth organic dermal micro-variation (no sine grid)
+        h = 0.5 + (rand() - 0.5) * 0.16;
+      } else if (kind === 'fabricDark') {
+        const twill = Math.sin((x + y) * 0.785) * 0.14 + Math.sin((x - y) * 0.785) * 0.08;
+        const warp = Math.sin(x * 1.15) * 0.06 + Math.cos(y * 1.15) * 0.06;
+        h = 0.5 + twill + warp + (rand() - 0.5) * 0.08;
+      } else if (kind === 'shirt') {
+        const poplin = Math.sin(x * 1.25) * 0.10 + Math.sin(y * 1.25) * 0.10;
+        h = 0.5 + poplin + (rand() - 0.5) * 0.06;
+      } else if (kind === 'hair') {
+        const strand = Math.sin(x * 0.95 + Math.sin(y * 0.04) * 2.0) * 0.16
+                     + Math.sin(x * 2.1 + y * 0.02) * 0.08;
+        h = 0.5 + strand + (rand() - 0.5) * 0.06;
+      }
+      height[y * size + x] = Math.max(0, Math.min(1, h));
+    }
+  }
+
+  const normData = new Uint8Array(size * size * 4);
+  const roughData = new Uint8Array(size * size * 4);
+  const strength = kind === 'fabricDark' ? 1.2 : (kind === 'hair' ? 1.1 : (kind === 'shirt' ? 0.9 : 0.65));
+
+  for (let y = 0; y < size; y++) {
+    const ym = (y - 1 + size) % size;
+    const yp = (y + 1) % size;
+    for (let x = 0; x < size; x++) {
+      const xm = (x - 1 + size) % size;
+      const xp = (x + 1) % size;
+      const dx = (height[y * size + xp] - height[y * size + xm]) * strength;
+      const dy = (height[yp * size + x] - height[ym * size + x]) * strength;
+      const invLen = 1 / Math.sqrt(dx * dx + dy * dy + 1);
+      const nx = -dx * invLen;
+      const ny = -dy * invLen;
+      const nz = invLen;
+      const idx = (y * size + x) * 4;
+      normData[idx]     = Math.round((nx * 0.5 + 0.5) * 255);
+      normData[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      normData[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      normData[idx + 3] = 255;
+
+      const rv = Math.round(Math.max(0.75, Math.min(1.0, 0.88 + (height[y * size + x] - 0.5) * 0.22)) * 255);
+      roughData[idx] = roughData[idx + 1] = roughData[idx + 2] = rv;
+      roughData[idx + 3] = 255;
+    }
+  }
+
+  const normalMap = new THREE.DataTexture(normData, size, size, THREE.RGBAFormat);
+  normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
+  normalMap.repeat.set(repeat, repeat);
+  normalMap.needsUpdate = true;
+
+  const roughnessMap = new THREE.DataTexture(roughData, size, size, THREE.RGBAFormat);
+  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(repeat, repeat);
+  roughnessMap.needsUpdate = true;
+
+  PBR_TEXTURES.push(normalMap, roughnessMap);
+  return { normalMap, roughnessMap };
+}
+
+let _pbrSets = null;
+function getPbrTextureSets() {
+  if (_pbrSets) return _pbrSets;
+  _pbrSets = {
+    skin:       buildTileableMaps('skin', 512, 14),
+    fabricDark: buildTileableMaps('fabricDark', 512, 18),
+    shirt:      buildTileableMaps('shirt', 512, 16),
+    hair:       buildTileableMaps('hair', 512, 12),
+  };
+  return _pbrSets;
+}
+
+function classifyAvatarMaterial(meshName, matName) {
+  const s = `${meshName || ''} ${matName || ''}`.toLowerCase();
+  if (/eye|cornea|iris|sclera|pupil/.test(s)) return 'eye';
+  if (/hair|lash|brow|beard|mustache/.test(s)) return 'hair';
+  if (/shirt|collar|blouse|white/.test(s)) return 'shirt';
+  if (/vest|waistcoat|coat|jacket|suit|tie|pant|trouser|cloth|top|bottom|shoe/.test(s)) return 'fabricDark';
+  if (/skin|body|face|head|hand|neck|arm|ear|mouth|lip/.test(s)) return 'skin';
+  return 'fabricDark';
+}
+
+function upgradeAvatarToPBR(root) {
+  const sets = getPbrTextureSets();
+  const audit = [];
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.frustumCulled = false;
+    o.castShadow = false;
+    o.receiveShadow = false;
+
+    const origMats = Array.isArray(o.material) ? o.material : [o.material];
+    const upgraded = origMats.map((mat) => {
+      if (!mat) return mat;
+      const cat = classifyAvatarMaterial(o.name, mat.name);
+      audit.push({
+        mesh: o.name || '(mesh)',
+        mat: mat.name || '(mat)',
+        origType: mat.type,
+        category: cat,
+        hasMap: Boolean(mat.map),
+        hasMToon: Boolean(mat.userData && mat.userData.gltfExtensions && mat.userData.gltfExtensions.VRMC_materials_mtoon)
+      });
+
+      if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
+
+      const common = {
+        name: mat.name,
+        map: mat.map || null,
+        color: mat.color ? mat.color.clone() : new THREE.Color(0xffffff),
+        transparent: Boolean(mat.transparent),
+        opacity: mat.opacity !== undefined ? mat.opacity : 1,
+        alphaTest: mat.alphaTest || 0,
+        side: THREE.DoubleSide,
+        vertexColors: Boolean(mat.vertexColors),
+        envMapIntensity: 0.32,
+      };
+
+      let nextMat;
+      if (cat === 'eye') {
+        nextMat = new THREE.MeshPhysicalMaterial({
+          ...common,
+          roughness: 0.12,
+          metalness: 0.0,
+          clearcoat: 0.45,
+          clearcoatRoughness: 0.10,
+        });
+      } else if (cat === 'skin') {
+        nextMat = new THREE.MeshPhysicalMaterial({
+          ...common,
+          normalMap: sets.skin.normalMap,
+          normalScale: new THREE.Vector2(0.05, 0.05),
+          roughnessMap: sets.skin.roughnessMap,
+          roughness: 0.58,
+          metalness: 0.0,
+          sheen: 0.20,
+          sheenRoughness: 0.65,
+          sheenColor: new THREE.Color(0xffb399),
+        });
+      } else if (cat === 'hair') {
+        nextMat = new THREE.MeshPhysicalMaterial({
+          ...common,
+          normalMap: sets.hair.normalMap,
+          normalScale: new THREE.Vector2(0.16, 0.16),
+          roughnessMap: sets.hair.roughnessMap,
+          roughness: 0.50,
+          metalness: 0.02,
+          sheen: 0.18,
+          sheenRoughness: 0.55,
+          sheenColor: new THREE.Color(0x94a3b8),
+        });
+      } else if (cat === 'shirt') {
+        nextMat = new THREE.MeshPhysicalMaterial({
+          ...common,
+          normalMap: sets.shirt.normalMap,
+          normalScale: new THREE.Vector2(0.10, 0.10),
+          roughnessMap: sets.shirt.roughnessMap,
+          roughness: 0.78,
+          metalness: 0.0,
+          sheen: 0.12,
+          sheenRoughness: 0.78,
+          sheenColor: new THREE.Color(0xf8fafc),
+        });
+      } else {
+        nextMat = new THREE.MeshPhysicalMaterial({
+          ...common,
+          normalMap: sets.fabricDark.normalMap,
+          normalScale: new THREE.Vector2(0.14, 0.14),
+          roughnessMap: sets.fabricDark.roughnessMap,
+          roughness: 0.84,
+          metalness: 0.02,
+          sheen: 0.14,
+          sheenRoughness: 0.80,
+          sheenColor: new THREE.Color(0x94a3b8),
+        });
+      }
+
+      if (mat !== nextMat && typeof mat.dispose === 'function') mat.dispose();
+      return nextMat;
+    });
+
+    o.material = Array.isArray(o.material) ? upgraded : upgraded[0];
+  });
+  window.__avatarMaterialAudit = audit;
+}
+
+window.addEventListener('beforeunload', () => {
+  for (const tex of PBR_TEXTURES) {
+    if (tex && typeof tex.dispose === 'function') tex.dispose();
+  }
+  if (envRT) envRT.dispose();
+});
+
+const loader = new GLTFLoader();
+loader.load(
+  MODEL_URL,
+  async (gltf) => {
+    model = gltf.scene;
+    scene.add(model);
+    upgradeAvatarToPBR(model);
+    model.updateMatrixWorld(true);
+    let box = new THREE.Box3().setFromObject(model, true);
+    const height = Math.max(1e-6, box.max.y - box.min.y);
+    model.scale.multiplyScalar(TARGET_HEIGHT / height);
+    model.updateMatrixWorld(true);
+    box = new THREE.Box3().setFromObject(model, true);
+    const centre = box.getCenter(new THREE.Vector3());
+    model.position.x -= centre.x;
+    model.position.z -= centre.z;
+    model.position.y -= box.min.y;
+    model.updateMatrixWorld(true);
+
+    await collectVrmBones(gltf);
+    collectBones(model);
+    for (const side of ['R', 'L']) {
+      let found = 0;
+      for (let f = 0; f < 5; f++) for (let j = 0; j < 3; j++) if (rig[side].fingers[f][j]) found++;
+      if (found < 15) rebuildFingersFromHierarchy(side);
+    }
+    prepareRig();
+    window.rig = rig;
+    REST_LOCALS = poseToLocalQuats(POSE_REST);
+    applyLocalQuats(REST_LOCALS);
+
+    ui.engine.textContent = 'Ready';
+    ui.engine.className = 'v status-ok';
+    ui.btn.disabled = false;
+    for (const b of Object.values(ui.tests)) b.disabled = false;
+  },
+  undefined,
+  (err) => {
+    console.error('Failed to load avatar:', err);
+    ui.engine.textContent = 'Model Load Error';
+  }
+);
+
+
+
+/* ================================================================
+   14. UI, STUDIO MODES, LOOKAHEAD & PLAYHEAD-LOCKED VIDEO SYNC
+   ================================================================ */
+let currentLabel = '';
+let diagnosticHoldState = 'idle';   // 'idle' | 'test'
+const diagTween = { active: false, start: 0, dur: 0.25, from: null, to: null };
+
+function formatClock(sec) {
+  const s = Math.max(0, Number(sec) || 0);
+  const mins = Math.floor(s / 60);
+  const rem = (s % 60).toFixed(1).padStart(4, '0');
+  return `${String(mins).padStart(2, '0')}:${rem}`;
+}
+
+function renderGlossBadges(items) {
+  const targets = [ui.badges, ui.extBadges].filter(Boolean);
+  for (const el of targets) {
+    el.innerHTML = '';
+    if (!items || items.length === 0) {
+      if (el === ui.badges) el.innerHTML = '<span class="gloss-empty">ASL gloss pills highlight live as cues play.</span>';
+      continue;
+    }
+    items.forEach((it, idx) => {
+      const s = document.createElement('span');
+      s.className = `gloss-badge ${it.type}${it.negated ? ' negated' : ''}`;
+      s.dataset.index = idx;
+      s.textContent = it.word.toUpperCase();
+      el.appendChild(s);
+    });
+  }
+}
+
+function updateBadgeHighlight(itemIndex, label, detail) {
+  for (const el of [ui.badges, ui.extBadges]) {
+    if (!el) continue;
+    el.querySelectorAll('.gloss-badge').forEach((b, idx) => b.classList.toggle('active', idx === itemIndex));
+  }
+  if (ui.activeSign) ui.activeSign.textContent = label || 'Idle';
+  if (ui.signSource) ui.signSource.textContent = detail || 'None';
+}
+
+/* ---- Settings & Debug Drawer + Gemini Key ---- */
+if (ui.geminiKey) ui.geminiKey.value = getStoredGeminiKey();
+updateAiStatusUI();
+if (IS_EXT_MODE) setCaption('ASL INTERPRETER READY', 'Syncing with active tab captions');
+
+function toggleSettings(forceOpen = null) {
+  if (!ui.settingsDrw || !ui.settingsBtn) return;
+  const next = forceOpen !== null ? forceOpen : !ui.settingsDrw.classList.contains('open');
+  ui.settingsDrw.classList.toggle('open', next);
+  ui.settingsBtn.classList.toggle('open', next);
+  ui.settingsBtn.setAttribute('aria-expanded', String(next));
+}
+if (ui.settingsBtn) ui.settingsBtn.addEventListener('click', () => toggleSettings());
+async function persistServerApiKey(val) {
+  try {
+    const res = await fetch('/api/save-key', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ api_key: val })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      serverHasApiKey = Boolean(data && data.has_key);
+    }
+  } catch (_) {}
+}
+
+if (ui.saveKey) ui.saveKey.addEventListener('click', async () => {
+  const val = (ui.geminiKey ? ui.geminiKey.value : '').trim();
+  try {
+    if (val) localStorage.setItem(GEMINI_KEY_STORAGE, val);
+    else localStorage.removeItem(GEMINI_KEY_STORAGE);
+  } catch (_) {}
+  await persistServerApiKey(val);
+  GLOSS_CLIENT_CACHE.clear();
+  mediaSync.invalidateCompiled();
+  updateAiStatusUI(val ? 'gemini' : undefined);
+});
+if (ui.clearKey) ui.clearKey.addEventListener('click', async () => {
+  if (ui.geminiKey) ui.geminiKey.value = '';
+  try { localStorage.removeItem(GEMINI_KEY_STORAGE); } catch (_) {}
+  await persistServerApiKey('');
+  serverHasApiKey = false;
+  GLOSS_CLIENT_CACHE.clear();
+  mediaSync.invalidateCompiled();
+  updateAiStatusUI('fallback');
+});
+
+/* ---- Subtitle Parsers (.vtt / .srt / plain lines) ---- */
+function parseTimecodeToSec(tc) {
+  const clean = String(tc || '').trim().replace(',', '.').split(/\s+/)[0];
+  const parts = clean.split(':').map(Number);
+  if (parts.some((n) => !Number.isFinite(n))) return NaN;
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return NaN;
+}
+
+function parseSubtitleText(raw, fallbackDurSec = 0) {
+  const text = String(raw || '').replace(/\r\n/g, '\n').trim();
+  if (!text) return [];
+  const blocks = text.split(/\n{2,}/);
+  const cues = [];
+  for (const blk of blocks) {
+    const lines = blk.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (lines.length === 0) continue;
+    if (lines[0].toUpperCase().startsWith('WEBVTT') || lines[0].toUpperCase().startsWith('NOTE')) continue;
+    const arrowIdx = lines.findIndex((l) => l.includes('-->'));
+    if (arrowIdx !== -1) {
+      const [sRaw, eRaw] = lines[arrowIdx].split('-->');
+      const start = parseTimecodeToSec(sRaw);
+      const end = parseTimecodeToSec(eRaw);
+      const txt = lines.slice(arrowIdx + 1).join(' ').replace(/<[^>]+>/g, '').trim();
+      if (Number.isFinite(start) && Number.isFinite(end) && txt) {
+        cues.push({ start, end: Math.max(start + 0.5, end), text: txt });
+      }
+    }
+  }
+  if (cues.length > 0) return cues;
+
+  // Plain-text fallback: split sentences/lines across video duration or ~3s windows
+  const plain = text.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
+  if (plain.length === 0) return [];
+  const total = fallbackDurSec > 1 ? fallbackDurSec : plain.length * 3.0;
+  const step = total / plain.length;
+  return plain.map((line, i) => ({
+    start: Number((i * step).toFixed(2)),
+    end: Number(((i + 1) * step).toFixed(2)),
+    text: line
+  }));
+}
+
+/* ---- Lookahead Video & YouTube Sync Engine ---- */
+const mediaSync = {
+  mode: 'youtube',        // 'youtube' | 'video' | 'text'
+  cues: [],
+  activeCueIdx: -1,
+  lastTime: -1,
+  generation: 0,
+  ytPlayer: null,
+  ytReady: false,
+  ytVirtualPlaying: false,
+  ytVirtualTime: 0,
+  ytVirtualLastMs: 0,
+  ytVirtualRate: 1.0,
+  ytDuration: 0,
+  ytApiLoading: false,
+  ytPendingId: null,
+  lookaheadTimer: null,
+  rawPlainSub: '',
+
+  invalidateCompiled() {
+    this.generation++;
+    for (const c of this.cues) {
+      c.state = 'pending';
+      c.compiled = null;
+    }
+    this.activeCueIdx = -1;
+    this.updateCueProgress();
+    if (this.cues.length > 0) this.runLookahead(0);
+  },
+
+  setCues(rawSegments) {
+    this.generation++;
+    this.cues = (rawSegments || []).map((seg, idx) => ({
+      index: idx,
+      start: Number(seg.start) || 0,
+      end: Math.max((Number(seg.start) || 0) + 0.5, Number(seg.end) || ((Number(seg.start) || 0) + 2.5)),
+      text: String(seg.text || '').trim(),
+      state: 'pending',
+      compiled: null
+    })).filter((c) => c.text.length > 0);
+    this.activeCueIdx = -1;
+    this.lastTime = -1;
+
+    const maxEnd = this.cues.length > 0 ? this.cues[this.cues.length - 1].end : 0;
+    this.ytDuration = Math.max(maxEnd, 1);
+    if (ui.ytScrubber) {
+      ui.ytScrubber.max = String(this.ytDuration);
+      ui.ytScrubber.value = '0';
+    }
+    this.renderCueStrip();
+    this.updateCueProgress();
+    if (this.cues.length > 0) this.runLookahead(0);
+  },
+
+  updateCueProgress() {
+    if (!ui.cueProgress) return;
+    const readyCount = this.cues.filter((c) => c.state === 'ready').length;
+    ui.cueProgress.textContent = `${readyCount} / ${this.cues.length} ready`;
+  },
+
+  renderCueStrip() {
+    if (!ui.cueStrip) return;
+    ui.cueStrip.innerHTML = '';
+    ui.cueStrip.classList.toggle('show', this.cues.length > 0);
+    this.cues.forEach((c, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cue-item';
+      btn.dataset.index = idx;
+      btn.innerHTML = `<span class="cue-time">${formatClock(c.start)}</span><span>${c.text.replace(/</g, '&lt;')}</span>`;
+      btn.addEventListener('click', () => this.seekTo(c.start + 0.01));
+      ui.cueStrip.appendChild(btn);
+    });
+  },
+
+  highlightCueRow(idx) {
+    if (!ui.cueStrip) return;
+    const rows = ui.cueStrip.querySelectorAll('.cue-item');
+    rows.forEach((el, i) => {
+      const isAct = i === idx;
+      el.classList.toggle('active', isAct);
+      if (isAct) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+  },
+
+  async compileCue(cue, gen) {
+    if (!cue || cue.state === 'ready' || cue.state === 'compiling') return;
+    cue.state = 'compiling';
+    try {
+      const cueDur = Math.max(0.6, (cue.end || 0) - (cue.start || 0));
+      const res = await processTextToItems(cue.text, null, cueDur, 'realtime_video');
+      if (gen !== this.generation) return;
+      const prevSentenceMeta = currentSentenceMeta;
+      const timeline = buildTimeline(res.items, 'realtime_video');
+      const totalTime = timeline.length ? timeline[timeline.length - 1].t : 0.5;
+      currentSentenceMeta = prevSentenceMeta;
+      cue.compiled = {
+        glosses: res.glosses,
+        items: res.items,
+        sentenceMeta: res.sentenceMeta,
+        timeline,
+        totalTime
+      };
+      cue.state = 'ready';
+    } catch (_) {
+      if (gen !== this.generation) return;
+      cue.state = 'error';
+    }
+    this.updateCueProgress();
+  },
+
+  async runLookahead(centerIdx) {
+    const gen = this.generation;
+    const start = Math.max(0, centerIdx);
+    const end = Math.min(this.cues.length - 1, start + 4);
+    const pending = [];
+    for (let i = start; i <= end; i++) {
+      if (this.cues[i] && this.cues[i].state === 'pending') pending.push(this.cues[i]);
+    }
+    // Concurrency = 2 so playback starts smoothly while lookahead compiles ahead
+    const workers = [0, 1].map(async () => {
+      while (pending.length > 0 && gen === this.generation) {
+        const cue = pending.shift();
+        await this.compileCue(cue, gen);
+      }
+    });
+    await Promise.all(workers);
+  },
+
+  findCueIndexAt(t) {
+    for (let i = 0; i < this.cues.length; i++) {
+      const c = this.cues[i];
+      if (t >= c.start && t <= c.end) return i;
+    }
+    return -1;
+  },
+
+  pauseAll() {
+    this.ytVirtualPlaying = false;
+    if (ui.ytPlay) ui.ytPlay.textContent = '▶ Play';
+    if (this.ytReady && this.ytPlayer && typeof this.ytPlayer.pauseVideo === 'function') {
+      try { this.ytPlayer.pauseVideo(); } catch (_) {}
+    }
+    if (ui.localVideo && !ui.localVideo.paused) {
+      try { ui.localVideo.pause(); } catch (_) {}
+    }
+    mediaSyncActive = false;
+  },
+
+  seekTo(t) {
+    const clamped = Math.max(0, Math.min(this.ytDuration || 1000, t));
+    this.ytVirtualTime = clamped;
+    this.ytVirtualLastMs = performance.now();
+    if (this.mode === 'youtube') {
+      if (ui.ytScrubber) ui.ytScrubber.value = String(clamped);
+      if (this.ytReady && this.ytPlayer && typeof this.ytPlayer.seekTo === 'function') {
+        try { this.ytPlayer.seekTo(clamped, true); } catch (_) {}
+      }
+    } else if (this.mode === 'video' && ui.localVideo && ui.localVideo.src) {
+      ui.localVideo.currentTime = clamped;
+    }
+  },
+
+  getClock(nowMs) {
+    if (this.mode === 'video' && ui.localVideo && ui.localVideo.src) {
+      return {
+        hasSource: true,
+        time: ui.localVideo.currentTime || 0,
+        rate: ui.localVideo.playbackRate || 1,
+        playing: !ui.localVideo.paused && !ui.localVideo.ended
+      };
+    }
+    if (this.mode === 'youtube' && this.cues.length > 0) {
+      if (this.ytReady && this.ytPlayer && typeof this.ytPlayer.getCurrentTime === 'function') {
+        try {
+          const st = this.ytPlayer.getPlayerState ? this.ytPlayer.getPlayerState() : -1;
+          const isYtPlaying = st === 1;
+          const ytT = this.ytPlayer.getCurrentTime();
+          const ytR = this.ytPlayer.getPlaybackRate ? this.ytPlayer.getPlaybackRate() : 1;
+          if (Number.isFinite(ytT) && (isYtPlaying || st === 2)) {
+            this.ytVirtualTime = ytT;
+            return { hasSource: true, time: ytT, rate: ytR || 1, playing: isYtPlaying };
+          }
+        } catch (_) {}
+      }
+      if (this.ytVirtualPlaying) {
+        const dt = this.ytVirtualLastMs ? Math.min(0.1, (nowMs - this.ytVirtualLastMs) / 1000) : 0;
+        this.ytVirtualTime += dt * this.ytVirtualRate;
+        if (this.ytVirtualTime >= this.ytDuration) {
+          this.ytVirtualTime = this.ytDuration;
+          this.ytVirtualPlaying = false;
+          if (ui.ytPlay) ui.ytPlay.textContent = '▶ Play';
+        }
+      }
+      this.ytVirtualLastMs = nowMs;
+      return {
+        hasSource: true,
+        time: this.ytVirtualTime,
+        rate: this.ytVirtualRate,
+        playing: this.ytVirtualPlaying
+      };
+    }
+    return { hasSource: false, time: 0, rate: 1, playing: false };
+  }
+};
+
+/* ---- Mode Tabs ---- */
+function switchMode(nextMode) {
+  if (mediaSync.mode === nextMode) return;
+  mediaSync.pauseAll();
+  mediaSync.mode = nextMode;
+  document.querySelectorAll('.mode-tab').forEach((t) => t.classList.toggle('active', t.dataset.mode === nextMode));
+  document.querySelectorAll('.mode-pane').forEach((p) => p.classList.toggle('active', p.id === `pane-${nextMode}`));
+  if (nextMode === 'text') {
+    mediaSyncActive = false;
+    ui.cueStrip.classList.remove('show');
+    if (ui.syncClock) ui.syncClock.textContent = 'Text Mode • Ready';
+  } else if (mediaSync.cues.length > 0) {
+    ui.cueStrip.classList.add('show');
+  }
+}
+document.querySelectorAll('.mode-tab').forEach((tab) => {
+  tab.addEventListener('click', () => switchMode(tab.dataset.mode));
+});
+
+/* ---- YouTube IFrame & Transcript Loading ---- */
+function extractYouTubeIdFrontend(raw) {
+  const s = String(raw || '').trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  try {
+    const u = new URL(s);
+    const h = u.hostname.replace(/^www\./, '').toLowerCase();
+    if (h === 'youtu.be') return u.pathname.replace(/^\//, '').split('/')[0];
+    if (h.endsWith('youtube.com') || h.endsWith('youtube-nocookie.com')) {
+      if (u.searchParams.get('v')) return u.searchParams.get('v');
+      const m = u.pathname.match(/^\/(?:shorts|embed|live|v)\/([A-Za-z0-9_-]{11})/);
+      if (m) return m[1];
+    }
+  } catch (_) {}
+  return '';
+}
+
+function mountYouTubePlayer(videoId) {
+  if (!ui.ytWrap) return;
+  if (mediaSync.ytPlayer && typeof mediaSync.ytPlayer.loadVideoById === 'function') {
+    try { mediaSync.ytPlayer.loadVideoById(videoId); return; } catch (_) {}
+  }
+  ui.ytWrap.innerHTML = '<div id="yt-iframe-host"></div>';
+  mediaSync.ytPendingId = videoId;
+
+  const create = () => {
+    if (!window.YT || !window.YT.Player || !mediaSync.ytPendingId) return;
+    const vid = mediaSync.ytPendingId;
+    mediaSync.ytPendingId = null;
+    try {
+      mediaSync.ytPlayer = new window.YT.Player('yt-iframe-host', {
+        videoId: vid,
+        playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
+        events: {
+          onReady: (ev) => {
+            mediaSync.ytReady = true;
+            try {
+              const d = ev.target.getDuration();
+              if (d > 1) {
+                mediaSync.ytDuration = d;
+                if (ui.ytScrubber) ui.ytScrubber.max = String(d);
+              }
+            } catch (_) {}
+          },
+          onStateChange: (ev) => {
+            if (ui.ytPlay) ui.ytPlay.textContent = ev.data === 1 ? '❚❚ Pause' : '▶ Play';
+          }
+        }
+      });
+    } catch (_) {}
+  };
+
+  if (window.YT && window.YT.Player) { create(); return; }
+  const prevCb = window.onYouTubeIframeAPIReady;
+  window.onYouTubeIframeAPIReady = () => {
+    if (typeof prevCb === 'function') prevCb();
+    create();
+  };
+  if (!mediaSync.ytApiLoading) {
+    mediaSync.ytApiLoading = true;
+    const tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    tag.async = true;
+    tag.onerror = () => { mediaSync.ytReady = false; };
+    document.head.appendChild(tag);
+  }
+}
+
+if (ui.ytLoad) {
+  ui.ytLoad.addEventListener('click', async () => {
+    const raw = (ui.ytUrl ? ui.ytUrl.value : '').trim();
+    const vid = extractYouTubeIdFrontend(raw);
+    if (!vid) {
+      if (ui.ytStatus) ui.ytStatus.textContent = 'Enter a valid YouTube URL or 11-char video ID.';
+      return;
+    }
+    anim.playing = false;
+    mediaSync.pauseAll();
+    if (ui.ytStatus) ui.ytStatus.textContent = 'Fetching YouTube transcript & pre-translating...';
+    ui.ytLoad.disabled = true;
+
+    try {
+      const res = await fetch(`/api/youtube-transcript?url=${encodeURIComponent(raw)}`);
+      const data = await res.json();
+      if (!res.ok || data.status !== 'ok') {
+        if (ui.ytStatus) ui.ytStatus.textContent = data.error || 'Could not load transcript.';
+        ui.ytLoad.disabled = false;
+        return;
+      }
+      mountYouTubePlayer(data.video_id || vid);
+      mediaSync.setCues(data.segments);
+      mediaSync.ytVirtualTime = 0;
+      if (ui.ytTransport) ui.ytTransport.classList.add('show');
+      if (ui.ytStatus) ui.ytStatus.textContent = `Loaded ${data.segments.length} caption segments (${data.video_id}).`;
+      if (ui.liveCaption) ui.liveCaption.textContent = data.segments[0]?.text || 'Transcript loaded. Press Play to sync.';
+    } catch (err) {
+      if (ui.ytStatus) ui.ytStatus.textContent = 'Transcript request failed.';
+    } finally {
+      ui.ytLoad.disabled = false;
+    }
+  });
+}
+
+if (ui.ytPlay) {
+  ui.ytPlay.addEventListener('click', () => {
+    if (mediaSync.ytReady && mediaSync.ytPlayer && typeof mediaSync.ytPlayer.getPlayerState === 'function') {
+      try {
+        const st = mediaSync.ytPlayer.getPlayerState();
+        if (st === 1) mediaSync.ytPlayer.pauseVideo();
+        else mediaSync.ytPlayer.playVideo();
+        return;
+      } catch (_) {}
+    }
+    mediaSync.ytVirtualPlaying = !mediaSync.ytVirtualPlaying;
+    mediaSync.ytVirtualLastMs = performance.now();
+    ui.ytPlay.textContent = mediaSync.ytVirtualPlaying ? '❚❚ Pause' : '▶ Play';
+  });
+}
+if (ui.ytScrubber) {
+  ui.ytScrubber.addEventListener('input', () => {
+    mediaSync.seekTo(parseFloat(ui.ytScrubber.value) || 0);
+  });
+}
+if (ui.ytRate) {
+  ui.ytRate.addEventListener('change', () => {
+    const r = parseFloat(ui.ytRate.value) || 1.0;
+    mediaSync.ytVirtualRate = r;
+    if (mediaSync.ytReady && mediaSync.ytPlayer && typeof mediaSync.ytPlayer.setPlaybackRate === 'function') {
+      try { mediaSync.ytPlayer.setPlaybackRate(r); } catch (_) {}
+    }
+  });
+}
+
+/* ---- Local Video Upload & Caption Files ---- */
+if (ui.vidFile) {
+  ui.vidFile.addEventListener('change', (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file || !ui.localVideo) return;
+    anim.playing = false;
+    const url = URL.createObjectURL(file);
+    ui.localVideo.src = url;
+    ui.localVideo.style.display = 'block';
+    if (ui.vidHolder) ui.vidHolder.style.display = 'none';
+    ui.localVideo.onloadedmetadata = () => {
+      if (mediaSync.rawPlainSub) {
+        const cues = parseSubtitleText(mediaSync.rawPlainSub, ui.localVideo.duration || 0);
+        mediaSync.setCues(cues);
+      }
+    };
+  });
+}
+if (ui.subFile) {
+  ui.subFile.addEventListener('change', async (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    const txt = await file.text();
+    mediaSync.rawPlainSub = txt;
+    const dur = (ui.localVideo && Number.isFinite(ui.localVideo.duration)) ? ui.localVideo.duration : 0;
+    const cues = parseSubtitleText(txt, dur);
+    mediaSync.setCues(cues);
+    if (ui.liveCaption) ui.liveCaption.textContent = cues[0]?.text || `Loaded ${cues.length} captions.`;
+  });
+}
+if (ui.subApply) {
+  ui.subApply.addEventListener('click', () => {
+    const txt = (ui.subPaste ? ui.subPaste.value : '').trim();
+    if (!txt) return;
+    mediaSync.rawPlainSub = txt;
+    const dur = (ui.localVideo && Number.isFinite(ui.localVideo.duration)) ? ui.localVideo.duration : 0;
+    const cues = parseSubtitleText(txt, dur);
+    mediaSync.setCues(cues);
+    if (ui.liveCaption) ui.liveCaption.textContent = cues[0]?.text || `Applied ${cues.length} caption cues.`;
+  });
+}
+
+/* ---- Text & Mic Input ---- */
+ui.btn.addEventListener('click', async () => {
+  if (anim.playing) return;
+  const rawText = ui.input.value.trim();
+  if (!rawText) return;
+
+  mediaSync.pauseAll();
+  for (const b of Object.values(ui.tests)) b.classList.remove('active');
+  diagnosticHoldState = 'idle';
+
+  ui.btn.disabled = true;
+  if (ui.sequence) ui.sequence.textContent = 'Analyzing syntax...';
+  if (ui.liveCaption) ui.liveCaption.textContent = rawText;
+  setCaption('Processing...', 'Converting to ASL Gloss');
+
+  try {
+    syncEntityDisplayPill(null);
+    const { glosses, items } = await processTextToItems(rawText, null, null, 'complete_asl');
+    currentGlosses = glosses;
+    renderGlossBadges(items);
+
+    TIMELINE = buildTimeline(items, 'complete_asl');
+    TOTAL_TIME = TIMELINE[TIMELINE.length - 1].t;
+    if (!isFinite(TOTAL_TIME) || TOTAL_TIME <= 0) TOTAL_TIME = 0.5;
+
+    anim.playing = true;
+    anim.start = performance.now();
+  } catch (err) {
+    console.error('Translation failed:', err);
+    ui.btn.disabled = false;
+    if (ui.sequence) ui.sequence.textContent = 'Error';
+    setCaption('', 'Translation error — check console');
+  }
+});
+
+document.querySelectorAll('.preset-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (anim.playing) return;
+    switchMode('text');
+    ui.input.value = btn.dataset.text;
+    ui.btn.click();
+  });
+});
+
+if (ui.micBtn) {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let activeRec = null;
+  ui.micBtn.addEventListener('click', () => {
+    if (!SpeechRec) {
+      if (ui.liveCaption) ui.liveCaption.textContent = 'SpeechRecognition unavailable in this browser; please type text.';
+      return;
+    }
+    if (activeRec) { activeRec.stop(); return; }
+    const rec = new SpeechRec();
+    rec.lang = 'en-US';
+    rec.interimResults = true;
+    activeRec = rec;
+    ui.micBtn.textContent = '⏹ Stop';
+    rec.onresult = (e) => {
+      const transcript = Array.from(e.results).map((r) => r[0].transcript).join(' ').trim();
+      if (ui.input) ui.input.value = transcript;
+      if (e.results[e.results.length - 1].isFinal) {
+        rec.stop();
+        ui.btn.click();
+      }
+    };
+    rec.onerror = () => { ui.micBtn.textContent = '🎙 Mic'; activeRec = null; };
+    rec.onend   = () => { ui.micBtn.textContent = '🎙 Mic'; activeRec = null; };
+    rec.start();
+  });
+}
+
+/* ---- Chrome Extension Side Panel / Corner PiP Bridge (?mode=extension) ---- */
+function isTrustedExtensionOrigin(origin) {
+  if (!origin || origin === window.location.origin) return true;
+  if (origin.startsWith('chrome-extension://')) return true;
+  return origin === 'https://www.youtube.com' || origin === 'https://youtube.com' || origin === 'https://m.youtube.com';
+}
+
+async function loadExternalYouTubeVideo(rawId) {
+  const vid = extractYouTubeIdFrontend(String(rawId || ''));
+  if (!vid) return;
+  anim.playing = false;
+  mediaSync.pauseAll();
+  mediaSync.mode = 'youtube';
+  setCaption('LOADING', `Fetching captions for ${vid}...`);
+  try {
+    const res = await fetch(`/api/youtube-transcript?url=${encodeURIComponent(vid)}`);
+    const data = await res.json();
+    if (!res.ok || data.status !== 'ok' || !Array.isArray(data.segments)) {
+      setCaption('NO CAPTIONS', data.error || 'No transcript available');
+      return;
+    }
+    mediaSync.setCues(data.segments);
+    mediaSync.ytVirtualTime = 0;
+    mediaSync.ytVirtualLastMs = performance.now();
+    mediaSync.runLookahead(0);
+    setCaption('ASL READY', `${data.segments.length} cues synced`);
+  } catch (_) {
+    setCaption('SYNC ERROR', 'Could not reach ASL backend');
+  }
+}
+
+window.addEventListener('message', async (ev) => {
+  if (!isTrustedExtensionOrigin(ev.origin)) return;
+  const msg = ev && ev.data;
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.type === 'LOAD_VIDEO_ID' && msg.videoId) {
+    await loadExternalYouTubeVideo(msg.videoId);
+  } else if (msg.type === 'SYNC_TIME') {
+    mediaSync.mode = 'youtube';
+    if (typeof msg.currentTime === 'number' && Number.isFinite(msg.currentTime)) {
+      mediaSync.ytVirtualTime = Math.max(0, msg.currentTime);
+      mediaSync.ytVirtualLastMs = performance.now();
+    }
+    if (typeof msg.playing === 'boolean') mediaSync.ytVirtualPlaying = msg.playing;
+    if (typeof msg.playbackRate === 'number' && msg.playbackRate > 0) mediaSync.ytVirtualRate = msg.playbackRate;
+  } else if (msg.type === 'PLAY_STATE') {
+    mediaSync.mode = 'youtube';
+    mediaSync.ytVirtualPlaying = Boolean(msg.playing);
+    mediaSync.ytVirtualLastMs = performance.now();
+    if (typeof msg.currentTime === 'number' && Number.isFinite(msg.currentTime)) {
+      mediaSync.ytVirtualTime = Math.max(0, msg.currentTime);
+    }
+  } else if (msg.type === 'SET_RATE') {
+    const rate = Number(msg.playbackRate ?? msg.rate);
+    if (Number.isFinite(rate) && rate > 0) mediaSync.ytVirtualRate = rate;
+  } else if (msg.type === 'SET_GEMINI_KEY') {
+    const k = String(msg.apiKey || '').trim();
+    if (k) {
+      try { localStorage.setItem(GEMINI_KEY_STORAGE, k); } catch (_) {}
+      if (ui.geminiKey) ui.geminiKey.value = k;
+      await persistServerApiKey(k);
+      GLOSS_CLIENT_CACHE.clear();
+      mediaSync.invalidateCompiled();
+      updateAiStatusUI('gemini');
+    }
+  } else if (msg.type === 'ASL_STUDIO_SIGN_TEXT' && msg.text) {
+    switchMode('text');
+    if (ui.input) ui.input.value = String(msg.text);
+    if (!ui.btn.disabled) ui.btn.click();
+  } else if (msg.type === 'ASL_STUDIO_SYNC') {
+    if (Array.isArray(msg.cues)) mediaSync.setCues(msg.cues);
+    if (typeof msg.currentTime === 'number') {
+      mediaSync.mode = 'youtube';
+      mediaSync.ytVirtualTime = msg.currentTime;
+      mediaSync.ytVirtualPlaying = Boolean(msg.playing);
+      mediaSync.ytVirtualRate = Number(msg.playbackRate) || 1.0;
+    }
+  }
+});
+
+/* ---- Diagnostic Test Poses ---- */
+function snapshotDrivenLocals() {
+  const m = new Map();
+  for (const b of DRIVEN_BONES) m.set(b, b.quaternion.clone());
+  return m;
+}
+
+function runDiagnosticPose(pose, btnEl) {
+  if (anim.playing) return;
+  mediaSync.pauseAll();
+  for (const b of Object.values(ui.tests)) b.classList.remove('active');
+  if (btnEl) btnEl.classList.add('active');
+  updateBadgeHighlight(-1, 'Diagnostic', 'Static Test Pose');
+  diagTween.from = snapshotDrivenLocals();
+  diagTween.to = poseToLocalQuats(pose);
+  diagTween.start = performance.now();
+  diagTween.active = true;
+  if (ui.sequence) ui.sequence.textContent = 'Diagnostic';
+  currentLabel = 'TEST';
+  currentSrc = pose;
+  diagnosticHoldState = (pose === POSE_REST) ? 'idle' : 'test';
+}
+
+ui.tests.fist .addEventListener('click', () => runDiagnosticPose(POSE_FIST_DIAG,  ui.tests.fist));
+ui.tests.point.addEventListener('click', () => runDiagnosticPose(POSE_POINT_DIAG, ui.tests.point));
+ui.tests.open .addEventListener('click', () => runDiagnosticPose(POSE_OPEN_DIAG,  ui.tests.open));
+ui.tests.rest .addEventListener('click', () => {
+  runDiagnosticPose(POSE_REST, ui.tests.rest);
+  currentSrc = null;
+});
+
+function applyActiveSampleUI(sample, glossList, subline) {
+  currentSrc = sample.src;
+  currentLabel = sample.label;
+  if (ui.sequence) ui.sequence.textContent = sample.label;
+
+  let detail = 'Rest';
+  if (sample.type === 'mocap')            detail = `Mocap Clip [${sample.word.toUpperCase()}]`;
+  else if (sample.type === 'procedural')  detail = 'Procedural ASL';
+  else if (sample.type === 'fingerspell') detail = 'A-Z Fingerspelling';
+  else if (sample.type === 'display')     detail = `Entity Spotlight [${sample.displayLabel || sample.word}]`;
+
+  syncEntityDisplayPill(sample);
+
+  updateBadgeHighlight(sample.itemIndex, sample.label, detail);
+  setCaption((glossList || []).map((g) => g.toUpperCase()).join(' '), subline);
+}
+
+/* ================================================================
+   14. 3D RENDER LOOP
+   ================================================================ */
+let activeRafId = null;
+let previewHoldSample = null;
+function tick(now) {
+  activeRafId = requestAnimationFrame(tick);
+  controls.update();
+
+  let activeSample = null;
+  const clk = mediaSync.getClock(now);
+
+  if (!anim.playing && mediaSync.mode !== 'text' && clk.hasSource && mediaSync.cues.length > 0) {
+    diagTween.active = false;
+    const t = clk.time;
+    const scrubbed = mediaSync.lastTime >= 0 && Math.abs(t - mediaSync.lastTime) > 0.35;
+    mediaSync.lastTime = t;
+
+    if (ui.ytScrubber && mediaSync.mode === 'youtube' && document.activeElement !== ui.ytScrubber) {
+      ui.ytScrubber.value = String(t);
+    }
+    if (ui.syncClock) {
+      const rateStr = Number.isInteger(clk.rate * 10) ? clk.rate.toFixed(1) : clk.rate.toFixed(2);
+      ui.syncClock.textContent = `${formatClock(t)} • ${rateStr}x • ${clk.playing ? 'Playing' : 'Paused'}`;
+    }
+
+    const ci = mediaSync.findCueIndexAt(t);
+    if (ci !== -1) {
+      const cue = mediaSync.cues[ci];
+      if (ci !== mediaSync.activeCueIdx || scrubbed) {
+        mediaSync.activeCueIdx = ci;
+        mediaSync.highlightCueRow(ci);
+        if (ui.liveCaption) ui.liveCaption.textContent = cue.text;
+        mediaSync.runLookahead(ci);
+        if (cue.compiled) {
+          currentGlosses = cue.compiled.glosses;
+          currentSentenceMeta = cue.compiled.sentenceMeta;
+          renderGlossBadges(cue.compiled.items);
+        }
+      }
+      if (cue.compiled && cue.compiled.timeline && cue.compiled.timeline.length > 0) {
+        if (currentGlosses !== cue.compiled.glosses) {
+          currentGlosses = cue.compiled.glosses;
+          currentSentenceMeta = cue.compiled.sentenceMeta;
+          renderGlossBadges(cue.compiled.items);
+        }
+        const cueSpan = Math.max(0.6, cue.end - cue.start);
+        const naturalDur = Math.max(0.6, cue.compiled.totalTime - 0.58);
+        const scale = Math.max(1.0, Math.min(1.55, naturalDur / cueSpan));
+        const timelineT = Math.max(0, Math.min(cue.compiled.totalTime, (t - cue.start) * scale));
+        const sample = sampleTimeline(timelineT, cue.compiled.timeline);
+        activeSample = sample;
+        mediaSyncActive = clk.playing || scrubbed || timelineT > 0;
+        applyLocalQuats(sample.locals);
+        applyActiveSampleUI(sample, currentGlosses, cue.text);
+      } else {
+        mediaSyncActive = false;
+        mediaSync.compileCue(cue, mediaSync.generation);
+        if (REST_LOCALS) applyLocalQuats(REST_LOCALS);
+        setCaption(cue.text, 'Translating caption...');
+      }
+    } else {
+      if (mediaSync.activeCueIdx !== -1) {
+        mediaSync.activeCueIdx = -1;
+        mediaSync.highlightCueRow(-1);
+        updateBadgeHighlight(-1, 'Idle', 'Between Captions');
+        renderGlossBadges([]);
+        if (ui.liveCaption) ui.liveCaption.textContent = clk.playing ? 'Listening for next caption...' : 'Paused';
+        setCaption('');
+      }
+      mediaSyncActive = false;
+      if (REST_LOCALS) applyLocalQuats(REST_LOCALS);
+    }
+  } else if (anim.playing) {
+    mediaSyncActive = false;
+    diagTween.active = false;
+    const t = (now - anim.start) / 1000;
+    if (t >= TOTAL_TIME) {
+      applyLocalQuats(poseToLocalQuats(POSE_REST));
+      syncEntityDisplayPill(null);
+      anim.playing = false;
+      ui.btn.disabled = false;
+      if (ui.sequence) ui.sequence.textContent = 'Idle';
+      setCaption('');
+      updateBadgeHighlight(-1, 'Idle', 'None');
+      currentSrc = null;
+      currentLabel = '';
+      diagnosticHoldState = 'idle';
+    } else {
+      const sample = sampleTimeline(t);
+      activeSample = sample;
+      applyLocalQuats(sample.locals);
+      applyActiveSampleUI(
+        sample,
+        currentGlosses,
+        sample.type === 'rest' ? 'Returning to Rest' : `Signing: ${sample.label}`
+      );
+    }
+  } else if (diagTween.active) {
+    mediaSyncActive = false;
+    const rawU = (now - diagTween.start) / (diagTween.dur * 1000);
+    if (rawU >= 1) {
+      applyLocalQuats(diagTween.to);
+      diagTween.active = false;
+    } else {
+      const u = rawU * rawU * (3 - 2 * rawU);
+      applyLocalQuats(blendLocals(diagTween.from, diagTween.to, u));
+    }
+  } else if (REST_LOCALS && diagnosticHoldState === 'idle') {
+    mediaSyncActive = false;
+    previewHoldSample = null;
+    applyLocalQuats(REST_LOCALS);
+  } else if (diagnosticHoldState === 'test' && previewHoldSample) {
+    activeSample = previewHoldSample;
+    applyLocalQuats(previewHoldSample.locals);
+  }
+
+  applyHumanLife(now, activeSample);
+  if (renderer) renderer.render(scene, camera);
+}
+
+/* ================================================================
+   15. AUTOMATED ASL CORRECTNESS VERIFIER (window.__aslVerifier)
+   ================================================================ */
+window.__aslVerifier = (() => {
+  const GOLDEN_TESTS = [
+    'Hello, my name is Aryan',
+    'Hello, I need water please',
+    'Where is the hospital?',
+    'Dumbledore warned Harry that Voldemort is coming to Hogwarts',
+  ];
+
+  const _vRW = new THREE.Vector3();
+  const _vLW = new THREE.Vector3();
+  const _vRE = new THREE.Vector3();
+  const _vLE = new THREE.Vector3();
+  const _vRS = new THREE.Vector3();
+  const _vLS = new THREE.Vector3();
+  const _vHead = new THREE.Vector3();
+  const _vChest = new THREE.Vector3();
+
+  function snapshotMetrics() {
+    if (model) model.updateMatrixWorld(true);
+    else scene.updateMatrixWorld(true);
+
+    const wp = (bone, out, fb) => {
+      if (bone) bone.getWorldPosition(out);
+      else out.set(fb[0], fb[1], fb[2]);
+      return out;
+    };
+    const rWrist = wp(rig.R.hand, _vRW, [-0.18, 1.05, 0.16]);
+    const lWrist = wp(rig.L.hand, _vLW, [ 0.18, 1.05, 0.16]);
+    const rElbow = wp(rig.R.fore, _vRE, [-0.20, 1.18, 0.04]);
+    const lElbow = wp(rig.L.fore, _vLE, [ 0.20, 1.18, 0.04]);
+    const rSh    = wp(rig.R.upper, _vRS, [-0.16, 1.39, 0.0]);
+    const lSh    = wp(rig.L.upper, _vLS, [ 0.16, 1.39, 0.0]);
+    const head   = wp(bodyRig.head, _vHead, [0, 1.50, 0.01]);
+    const chest  = wp(bodyRig.spine2 || bodyRig.spine1, _vChest, [0, 1.24, 0.0]);
+
+    let hasNaN = false;
+    for (const b of DRIVEN_BONES) {
+      const q = b.quaternion;
+      if (!Number.isFinite(q.x) || !Number.isFinite(q.y) || !Number.isFinite(q.z) || !Number.isFinite(q.w)) {
+        hasNaN = true;
+        break;
+      }
+    }
+
+    return {
+      wristDistX: Math.abs(rWrist.x - lWrist.x),
+      rWrist: { x: rWrist.x, y: rWrist.y, z: rWrist.z },
+      lWrist: { x: lWrist.x, y: lWrist.y, z: lWrist.z },
+      rElbowY: rElbow.y,
+      lElbowY: lElbow.y,
+      rShoulderY: rSh.y,
+      lShoulderY: lSh.y,
+      headY: head.y,
+      chestY: chest.y,
+      brow: lifeState ? lifeState.brow : 0,
+      hasNaN
+    };
+  }
+
+  async function waitReady(timeoutMs = 15000) {
+    const start = performance.now();
+    while ((!model || !REST_LOCALS) && (performance.now() - start) < timeoutMs) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return Boolean(model && REST_LOCALS);
+  }
+
+  async function checkGrounding() {
+    const failures = [];
+    const details = {};
+
+    const expectedMocap = {
+      'Hello, my name is Aryan': ['hello', 'my', 'name'],
+      'Hello, I need water please': ['hello', 'need', 'water', 'please'],
+      'Where is the hospital?': ['where', 'hospital'],
+      'Dumbledore warned Harry that Voldemort is coming to Hogwarts': ['warn', 'come'],
+      'Do you want help?': ['you', 'want', 'help'],
+    };
+    const expectedDisplay = {
+      'Hello, my name is Aryan': ['aryan'],
+      'Dumbledore warned Harry that Voldemort is coming to Hogwarts': ['dumbledore', 'harry', 'voldemort', 'hogwarts'],
+    };
+
+    for (const text of Object.keys(expectedMocap)) {
+      const pMode = expectedDisplay[text] ? 'realtime_video' : 'complete_asl';
+      const res = await processTextToItems(text, null, pMode === 'realtime_video' ? 3.2 : null, pMode);
+      const items = res.items || [];
+      details[text] = items.map((it) => ({ type: it.type, source: it.source || it.type, word: it.word, displayLabel: it.displayLabel || null }));
+
+      for (const reqWord of expectedMocap[text]) {
+        const hit = items.find((it) => {
+          const w = String(it.word || '').toLowerCase();
+          const sw = String(it.supportGloss || '').toLowerCase();
+          if (reqWord === 'my' && (w === 'my' || w === 'me')) return true;
+          if (reqWord === 'come' && (w === 'come' || w === 'arrive')) return true;
+          return w === reqWord || sw === reqWord;
+        });
+        if (!hit || hit.source !== 'mocap') {
+          failures.push(`Grounding failed for "${reqWord}" in "${text}": got ${hit ? `${hit.type}/${hit.source}` : 'missing'}`);
+        }
+      }
+      for (const reqDisp of (expectedDisplay[text] || [])) {
+        const hit = items.find((it) => it.type === 'display' && String(it.displayLabel || it.word || '').toLowerCase() === reqDisp);
+        if (!hit || !String(hit.displayLabel || '').trim()) {
+          failures.push(`OOV display failed for "${reqDisp}" in "${text}": got ${hit ? hit.type : 'missing'}`);
+        }
+      }
+    }
+
+    return { status: failures.length === 0 ? 'PASS' : 'FAIL', failures, details };
+  }
+
+  async function checkNoArmSpread() {
+    await waitReady();
+    const failures = [];
+    const prevPlaying = anim.playing;
+    const savedLife = { ...lifeState };
+    anim.playing = false;
+
+    // 1. Idle check
+    applyLocalQuats(REST_LOCALS || poseToLocalQuats(POSE_REST));
+    applyHumanLife(performance.now(), null);
+    const idleM = snapshotMetrics();
+    if (idleM.hasNaN) failures.push('Idle pose has NaN quaternion');
+    if (idleM.wristDistX > 0.58) failures.push(`Idle wristDistX=${idleM.wristDistX.toFixed(3)} > 0.58m`);
+    if (idleM.rElbowY > idleM.rShoulderY - 0.04) failures.push(`Idle rElbowY=${idleM.rElbowY.toFixed(3)} > rShoulderY-0.04 (${(idleM.rShoulderY - 0.04).toFixed(3)})`);
+    if (idleM.lElbowY > idleM.lShoulderY - 0.04) failures.push(`Idle lElbowY=${idleM.lElbowY.toFixed(3)} > lShoulderY-0.04 (${(idleM.lShoulderY - 0.04).toFixed(3)})`);
+
+    // 2. Display / rest frames on OOV sentence
+    const oovText = GOLDEN_TESTS[3];
+    const res = await processTextToItems(oovText, null, 3.2, 'realtime_video');
+    const tl = buildTimeline(res.items, 'realtime_video');
+    const totalT = tl.length ? tl[tl.length - 1].t : 0;
+    let maxWristDistDisplay = 0;
+    let maxElbowExcessDisplay = -999;
+
+    const baseNow = performance.now();
+    for (let t = 0; t <= totalT; t += 0.05) {
+      const sample = sampleTimeline(t, tl);
+      applyLocalQuats(sample.locals);
+      applyHumanLife(baseNow + t * 1000, sample);
+      const m = snapshotMetrics();
+      if (m.hasNaN) failures.push(`NaN quaternion at t=${t.toFixed(2)} (${sample.word})`);
+      if (sample.type === 'display' || sample.type === 'rest') {
+        if (m.wristDistX > maxWristDistDisplay) maxWristDistDisplay = m.wristDistX;
+        const rEx = m.rElbowY - (m.rShoulderY - 0.04);
+        const lEx = m.lElbowY - (m.lShoulderY - 0.04);
+        maxElbowExcessDisplay = Math.max(maxElbowExcessDisplay, rEx, lEx);
+        if (m.wristDistX > 0.58) {
+          failures.push(`Arm spread at t=${t.toFixed(2)} (${sample.type}:${sample.word}): wristDistX=${m.wristDistX.toFixed(3)} > 0.58m`);
+        }
+        if (rEx > 0 || lEx > 0) {
+          failures.push(`Elbow raised at t=${t.toFixed(2)} (${sample.type}:${sample.word}): rEx=${rEx.toFixed(3)}, lEx=${lEx.toFixed(3)}`);
+        }
+      }
+    }
+
+    syncEntityDisplayPill(null);
+    previewHoldSample = null;
+    diagnosticHoldState = 'idle';
+    Object.assign(lifeState, savedLife, { lastMs: performance.now() });
+    applyLocalQuats(REST_LOCALS || poseToLocalQuats(POSE_REST));
+    anim.playing = prevPlaying;
+
+    return {
+      status: failures.length === 0 ? 'PASS' : 'FAIL',
+      failures: failures.slice(0, 10),
+      metrics: {
+        idleWristDistX: Number(idleM.wristDistX.toFixed(3)),
+        maxWristDistDisplay: Number(maxWristDistDisplay.toFixed(3)),
+        maxElbowExcessDisplay: Number(maxElbowExcessDisplay.toFixed(3)),
+      }
+    };
+  }
+
+  async function checkSignGeometry() {
+    await waitReady();
+    const failures = [];
+    const stats = {};
+    const prevPlaying = anim.playing;
+    const prevMediaSync = mediaSyncActive;
+    const savedLife = { ...lifeState };
+    anim.playing = false;
+    mediaSyncActive = true;
+
+    const testCases = [
+      { text: 'Hello, my name is Aryan', words: ['hello', 'name'], expectedNmm: 'statement' },
+      { text: 'Hello, I need water please', words: ['hello', 'water'], expectedNmm: 'statement' },
+      { text: 'Where is the hospital?', words: ['where', 'hospital'], expectedNmm: 'wh_question' },
+      { text: 'Do you want help?', words: ['want', 'help'], expectedNmm: 'yes_no_question' },
+    ];
+
+    for (const tc of testCases) {
+      const res = await processTextToItems(tc.text);
+      mediaSyncActive = true;
+      currentGlosses = res.glosses;
+      currentSentenceMeta = res.sentenceMeta;
+      const tl = buildTimeline(res.items);
+      const totalT = tl.length ? tl[tl.length - 1].t : 0;
+
+      const wordTrack = {};
+      let minBrow = 999, maxBrow = -999;
+      let prevRW = null;
+      const baseNow = performance.now();
+      lifeState.lastMs = baseNow - 16;
+      lifeState.brow = 0;
+      lifeState.smile = 0.42;
+      lifeState.jaw = 0;
+
+      for (let t = 0; t <= totalT; t += 0.04) {
+        const sample = sampleTimeline(t, tl);
+        applyLocalQuats(sample.locals);
+        applyHumanLife(baseNow + t * 1000, sample);
+        const m = snapshotMetrics();
+        if (m.brow < minBrow) minBrow = m.brow;
+        if (m.brow > maxBrow) maxBrow = m.brow;
+
+        const wKey = String(sample.word || '').toLowerCase();
+        if (tc.words.includes(wKey) && sample.type !== 'rest') {
+          if (!wordTrack[wKey]) {
+            wordTrack[wKey] = {
+              maxRWY: -999, minRWY: 999, travel: 0, lastRW: null, lastLW: null,
+              headY: m.headY, chestY: m.chestY, inZone: false
+            };
+          }
+          const wt = wordTrack[wKey];
+          wt.headY = m.headY;
+          wt.chestY = m.chestY;
+          if (m.rWrist.y > wt.maxRWY) wt.maxRWY = m.rWrist.y;
+          if (m.rWrist.y < wt.minRWY) wt.minRWY = m.rWrist.y;
+          if (m.rWrist.y >= m.chestY - 0.15 && m.rWrist.y <= m.headY + 0.05) wt.inZone = true;
+          if (wt.lastRW) {
+            wt.travel += Math.hypot(m.rWrist.x - wt.lastRW.x, m.rWrist.y - wt.lastRW.y, m.rWrist.z - wt.lastRW.z);
+          }
+          if (wt.lastLW) {
+            wt.travel += Math.hypot(m.lWrist.x - wt.lastLW.x, m.lWrist.y - wt.lastLW.y, m.lWrist.z - wt.lastLW.z);
+          }
+          wt.lastRW = { ...m.rWrist };
+          wt.lastLW = { ...m.lWrist };
+        }
+        prevRW = m.rWrist;
+      }
+
+      for (const wKey of tc.words) {
+        const wt = wordTrack[wKey];
+        if (!wt) {
+          failures.push(`No timeline frames sampled for "${wKey}" in "${tc.text}"`);
+          continue;
+        }
+        if (wKey === 'hello') {
+          if (wt.maxRWY < wt.headY - 0.14) {
+            failures.push(`HELLO maxRightWristY=${wt.maxRWY.toFixed(3)} < headY-0.14 (${(wt.headY - 0.14).toFixed(3)})`);
+          }
+        } else {
+          if (!wt.inZone) {
+            failures.push(`${wKey.toUpperCase()} wrist never entered signing zone [${(wt.chestY - 0.15).toFixed(3)}, ${(wt.headY + 0.05).toFixed(3)}] (range ${wt.minRWY.toFixed(3)}..${wt.maxRWY.toFixed(3)})`);
+          }
+        }
+        if (wt.travel <= 0.08) {
+          failures.push(`${wKey.toUpperCase()} wrist travel=${wt.travel.toFixed(3)} <= 0.08m (frozen pose)`);
+        }
+      }
+
+      if (tc.expectedNmm === 'wh_question' && minBrow >= -0.05) {
+        failures.push(`WH-question "${tc.text}" minBrow=${minBrow.toFixed(3)} not furrowed (< -0.05)`);
+      }
+      if (tc.expectedNmm === 'yes_no_question' && maxBrow <= 0.05) {
+        failures.push(`Yes/No question "${tc.text}" maxBrow=${maxBrow.toFixed(3)} not raised (> 0.05)`);
+      }
+
+      stats[tc.text] = { wordTrack, minBrow: Number(minBrow.toFixed(3)), maxBrow: Number(maxBrow.toFixed(3)) };
+    }
+
+    syncEntityDisplayPill(null);
+    Object.assign(lifeState, savedLife, { lastMs: performance.now() });
+    applyLocalQuats(REST_LOCALS || poseToLocalQuats(POSE_REST));
+    anim.playing = prevPlaying;
+    mediaSyncActive = prevMediaSync;
+
+    return { status: failures.length === 0 ? 'PASS' : 'FAIL', failures, stats };
+  }
+
+  async function checkEntityPillVisible() {
+    await waitReady();
+    const failures = [];
+    const results = {};
+    const prevPlaying = anim.playing;
+    anim.playing = false;
+
+    const pill = $('entityDisplayPill');
+    if (!pill) {
+      return { status: 'FAIL', failures: ['#entityDisplayPill element missing from DOM'], results };
+    }
+
+    const res = await processTextToItems(GOLDEN_TESTS[3], null, 3.2, 'realtime_video');
+    const tl = buildTimeline(res.items, 'realtime_video');
+    const targets = ['Dumbledore', 'Hogwarts'];
+
+    for (const target of targets) {
+      const matches = tl.filter((k) => k.type === 'display' && String(k.displayLabel || k.word || '').toLowerCase() === target.toLowerCase());
+      if (matches.length === 0) {
+        failures.push(`No display keyframe found for "${target}"`);
+        continue;
+      }
+      const midT = (matches[0].t + matches[matches.length - 1].t) * 0.5;
+      const sample = sampleTimeline(midT, tl);
+      applyLocalQuats(sample.locals);
+      const rect = pill.getBoundingClientRect();
+      const op = parseFloat(getComputedStyle(pill).opacity || '0');
+      const txt = (pill.textContent || '').trim();
+      results[target] = { width: rect.width, height: rect.height, opacity: op, text: txt };
+      if (rect.width <= 20) failures.push(`#entityDisplayPill width=${rect.width} <= 20 for "${target}"`);
+      if (op <= 0.85) failures.push(`#entityDisplayPill opacity=${op} <= 0.85 for "${target}"`);
+      if (!txt.toLowerCase().includes(target.toLowerCase())) failures.push(`#entityDisplayPill text="${txt}" missing "${target}"`);
+    }
+
+    // Verify hides cleanly on rest
+    sampleTimeline(tl.length ? tl[tl.length - 1].t : 0, tl);
+    const restRect = pill.getBoundingClientRect();
+    if (restRect.width > 0 && pill.classList.contains('show')) {
+      failures.push('#entityDisplayPill stayed visible after timeline ended');
+    }
+
+    syncEntityDisplayPill(null);
+    applyLocalQuats(REST_LOCALS || poseToLocalQuats(POSE_REST));
+    anim.playing = prevPlaying;
+
+    return { status: failures.length === 0 ? 'PASS' : 'FAIL', failures, results };
+  }
+
+  async function previewAt(text, targetWord) {
+    await waitReady();
+    anim.playing = false;
+    const res = await processTextToItems(text);
+    currentGlosses = res.glosses;
+    currentSentenceMeta = res.sentenceMeta;
+    renderGlossBadges(res.items);
+    TIMELINE = buildTimeline(res.items);
+    TOTAL_TIME = TIMELINE.length ? TIMELINE[TIMELINE.length - 1].t : 0;
+
+    const wLow = String(targetWord || '').toLowerCase();
+    const matches = TIMELINE.filter((k) =>
+      String(k.word || '').toLowerCase() === wLow ||
+      String(k.displayLabel || '').toLowerCase() === wLow
+    );
+    const t = matches.length ? (matches[0].t + matches[matches.length - 1].t) * 0.5 : 0;
+    const sample = sampleTimeline(t, TIMELINE);
+    diagnosticHoldState = 'test';
+    previewHoldSample = sample;
+    lifeState.lastMs = performance.now() - 16;
+    lifeState.spinePitch = 0; lifeState.spineYaw = 0; lifeState.spineRoll = 0;
+    lifeState.headPitch = 0; lifeState.headYaw = 0; lifeState.headRoll = 0;
+    applyLocalQuats(sample.locals);
+    applyActiveSampleUI(sample, currentGlosses, `Preview: ${sample.label}`);
+    applyHumanLife(performance.now(), sample);
+    if (renderer) renderer.render(scene, camera);
+    return { t, sampleType: sample.type, label: sample.label, metrics: snapshotMetrics() };
+  }
+
+  async function verifyCompleteASLMode() {
+    await waitReady();
+    const failures = [];
+    const results = {};
+    const prevPlaying = anim.playing;
+    anim.playing = false;
+
+    const pill = $('entityDisplayPill');
+    const tests = [
+      {
+        text: 'Hello, my name is Aryan',
+        reqMocap: ['hello', 'name'],
+        reqSpell: ['aryan'],
+      },
+      {
+        text: 'Dumbledore warned Harry that Voldemort is coming to Hogwarts',
+        reqMocap: ['warn', 'come'],
+        reqSpell: ['dumbledore', 'harry', 'voldemort', 'hogwarts'],
+      },
+    ];
+
+    for (const tc of tests) {
+      const res = await processTextToItems(tc.text, null, null, 'complete_asl');
+      const items = res.items || [];
+      const tl = buildTimeline(items, 'complete_asl');
+      const displayItems = items.filter((it) => it.type === 'display');
+      if (displayItems.length > 0) {
+        failures.push(`complete_asl "${tc.text}" emitted ${displayItems.length} display action(s)`);
+      }
+      for (const w of tc.reqMocap) {
+        const hit = items.find((it) => {
+          const iw = String(it.word || '').toLowerCase();
+          return (iw === w || (w === 'come' && iw === 'arrive')) && it.source === 'mocap';
+        });
+        if (!hit) failures.push(`complete_asl missing mocap "${w}" in "${tc.text}"`);
+      }
+      for (const sp of tc.reqSpell) {
+        const hit = items.find((it) => it.type === 'fingerspell' && String(it.word || '').toLowerCase() === sp);
+        if (!hit) failures.push(`complete_asl missing A-Z spell "${sp}" in "${tc.text}"`);
+      }
+      if (tl.length > 1) {
+        sampleTimeline(tl[Math.floor(tl.length / 2)].t, tl);
+        if (pill && pill.classList.contains('show')) {
+          failures.push(`#entityDisplayPill became visible during complete_asl "${tc.text}"`);
+        }
+      }
+      results[tc.text] = { mode: res.mode, items: items.map((i) => ({ type: i.type, source: i.source, word: i.word })) };
+    }
+
+    syncEntityDisplayPill(null);
+    applyLocalQuats(REST_LOCALS || poseToLocalQuats(POSE_REST));
+    anim.playing = prevPlaying;
+    return { status: failures.length === 0 ? 'PASS' : 'FAIL', failures, results };
+  }
+
+  async function verifyRealtimeVideoMode() {
+    await waitReady();
+    const failures = [];
+    const text = GOLDEN_TESTS[3];
+    const res = await processTextToItems(text, null, 3.2, 'realtime_video');
+    const items = res.items || [];
+    const tl = buildTimeline(items, 'realtime_video');
+    const totalT = tl.length ? tl[tl.length - 1].t : 0;
+
+    for (const ent of ['dumbledore', 'voldemort', 'hogwarts']) {
+      const hit = items.find((it) => it.type === 'display' && String(it.displayLabel || it.word || '').toLowerCase() === ent);
+      if (!hit) failures.push(`realtime_video missing display action for "${ent}"`);
+    }
+
+    const pillRes = await checkEntityPillVisible();
+    if (pillRes.status !== 'PASS') failures.push(...pillRes.failures);
+    const armRes = await checkNoArmSpread();
+    if (armRes.status !== 'PASS') failures.push(...armRes.failures);
+
+    const cueSpan = 3.2;
+    const naturalDur = Math.max(0.6, totalT - 0.58);
+    const scale = Math.max(1.0, Math.min(1.55, naturalDur / cueSpan));
+    if (naturalDur / scale > cueSpan + 0.35) {
+      failures.push(`realtime_video timeline (${(naturalDur / scale).toFixed(2)}s) exceeds 3.2s window`);
+    }
+
+    return {
+      status: failures.length === 0 ? 'PASS' : 'FAIL',
+      failures,
+      totalTimelineSec: Number(totalT.toFixed(2)),
+      scaledSec: Number((naturalDur / scale).toFixed(2)),
+      items: items.map((i) => ({ type: i.type, word: i.word, displayLabel: i.displayLabel || null })),
+    };
+  }
+
+  async function runAll() {
+    const grounding = await checkGrounding();
+    const noArmSpread = await checkNoArmSpread();
+    const signGeometry = await checkSignGeometry();
+    const entityPill = await checkEntityPillVisible();
+    const completeASL = await verifyCompleteASLMode();
+    const realtimeVideo = await verifyRealtimeVideoMode();
+    const allPass = [grounding, noArmSpread, signGeometry, entityPill, completeASL, realtimeVideo].every((r) => r.status === 'PASS');
+    return {
+      status: allPass ? 'PASS' : 'FAIL',
+      mode: IS_EXT_MODE ? 'extension' : 'studio',
+      renderMode: '3d',
+      grounding,
+      noArmSpread,
+      signGeometry,
+      entityPill,
+      completeASL,
+      realtimeVideo,
+    };
+  }
+
+  return { GOLDEN_TESTS, checkGrounding, checkNoArmSpread, checkSignGeometry, checkEntityPillVisible, verifyCompleteASLMode, verifyRealtimeVideoMode, previewAt, runAll };
+})();
+
+activeRafId = requestAnimationFrame(tick);
+</script>
+</body>
+</html>
