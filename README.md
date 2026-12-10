@@ -1,11 +1,15 @@
 # 3D ASL Interpreter Studio
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-46E3B7?logo=render&logoColor=white)](https://threed-speech-to-sign.onrender.com/)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
 ![Three.js](https://img.shields.io/badge/Three.js-0.160.0-black)
 ![VRM](https://img.shields.io/badge/Avatar-VRM%201.0-indigo)
 ![Chrome Extension](https://img.shields.io/badge/Chrome-Manifest%20V3-green)
 
 **3D ASL Interpreter Studio** is a real-time English-to-American Sign Language (ASL) translation platform that drives a waist-up 3D VRM 1.0 humanoid interpreter across **YouTube videos**, **uploaded MP4/WebM videos**, **typed text**, and **live microphone speech**, paired with a **Chrome Manifest V3 Extension** that docks the interpreter directly over YouTube.
+
+> **Live Web Studio:** [threed-speech-to-sign.onrender.com](https://threed-speech-to-sign.onrender.com/)  
+> Click **Download Extension** in the top bar to grab the pre-configured Chrome extension `.zip`—no local Python server required.
 
 ---
 
