@@ -38,7 +38,19 @@
     box-shadow: 0 3px 10px rgba(37, 99, 235, 0.28);
   }
   .nav-title { font-size: 15.5px; font-weight: 700; color: #0f172a; letter-spacing: -0.015em; }
-  .nav-right { display: flex; align-items: center; gap: 8px; }
+  .nav-right { display: flex; align-items: center; gap: 8px; position: relative; }
+  .ext-download-toast {
+    position: fixed; top: 62px; right: 18px; z-index: 80;
+    background: rgba(255, 255, 255, 0.86);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    border-radius: 12px; padding: 9px 13px;
+    font-size: 12px; font-weight: 600; color: #0f172a;
+    display: none; align-items: center; gap: 8px;
+  }
+  .ext-download-toast.show { display: inline-flex; }
 
   #workspace { display: flex; flex: 1; min-height: 0; width: 100%; overflow: hidden; }
   #sidebar {
@@ -324,9 +336,13 @@
       <span class="nav-title">ASL Interpreter Studio</span>
     </div>
     <div class="nav-right">
+      <a id="download-ext-btn" class="icon-btn" href="/download/asl-extension.zip" download="asl-extension.zip" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;" title="Unzip -> chrome://extensions -> Developer Mode -> Load unpacked">⬇ Download Extension</a>
       <button id="settings-toggle-btn" class="icon-btn" type="button" aria-expanded="false">⚙ Settings</button>
     </div>
   </header>
+  <div id="ext-download-toast" class="ext-download-toast" role="status" aria-live="polite">
+    <span>Unzip &rarr; <code>chrome://extensions</code> &rarr; Developer Mode &rarr; Load unpacked</span>
+  </div>
 
   <div id="workspace">
   <aside id="sidebar">
@@ -3344,6 +3360,17 @@ function toggleSettings(forceOpen = null) {
   ui.settingsBtn.setAttribute('aria-expanded', String(next));
 }
 if (ui.settingsBtn) ui.settingsBtn.addEventListener('click', () => toggleSettings());
+const dlExtBtn = $('download-ext-btn');
+const dlExtToast = $('ext-download-toast');
+let dlToastTimer = null;
+if (dlExtBtn && dlExtToast) {
+  dlExtBtn.addEventListener('click', () => {
+    dlExtToast.classList.add('show');
+    if (dlToastTimer) clearTimeout(dlToastTimer);
+    dlToastTimer = setTimeout(() => dlExtToast.classList.remove('show'), 6000);
+  });
+  dlExtToast.addEventListener('click', () => dlExtToast.classList.remove('show'));
+}
 async function persistServerApiKey(val) {
   try {
     const res = await fetch('/api/save-key', {

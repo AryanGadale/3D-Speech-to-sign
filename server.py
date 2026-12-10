@@ -17,7 +17,7 @@ try:
 except ImportError:
     YouTubeTranscriptApi = None
 
-PORT = 8000
+PORT = int(os.environ.get("PORT", 8000))
 
 DB_FILE = "signs.db"
 CACHE_DB_FILE = "gloss_cache.db"
@@ -56,13 +56,13 @@ def _read_dotenv_key():
 
 
 def load_configured_api_key():
+    env_key = str(os.environ.get("GEMINI_API_KEY", "")).strip()
+    if env_key:
+        return env_key
     cfg = _read_api_key_config()
     key = str(cfg.get("gemini_api_key", "")).strip()
     if key:
         return key
-    env_key = str(os.environ.get("GEMINI_API_KEY", "")).strip()
-    if env_key:
-        return env_key
     return _read_dotenv_key()
 
 
@@ -847,12 +847,36 @@ class SignLanguageHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_json_response({"error": "not found", "word": word}, status=404)
                 return
 
+        # Route: /download/asl-extension.zip
+        if parsed.path == "/download/asl-extension.zip":
+            try:
+                from build_extension_zip import build_extension_zip_bytes
+                req_host = (self.headers.get("Host") or "").strip()
+                is_local = (not req_host) or req_host.startswith("localhost") or req_host.startswith("127.0.0.1")
+                if not is_local:
+                    proto = (self.headers.get("X-Forwarded-Proto") or "https").split(",")[0].strip()
+                    zip_bytes = build_extension_zip_bytes(f"{proto}://{req_host}")
+                elif os.path.exists("asl-extension.zip"):
+                    with open("asl-extension.zip", "rb") as f:
+                        zip_bytes = f.read()
+                else:
+                    zip_bytes = build_extension_zip_bytes("http://localhost:8000")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Disposition", 'attachment; filename="asl-extension.zip"')
+                self.send_header("Content-Length", str(len(zip_bytes)))
+                self.end_headers()
+                self.wfile.write(zip_bytes)
+            except Exception as exc:
+                self.send_json_response({"status": "error", "error": str(exc)}, status=500)
+            return
+
         # Default static file handling for index.html, avatar.glb, etc.
         super().do_GET()
 
 
 if __name__ == "__main__":
     init_cache_db()
-    with ThreadingHTTPServer(("", PORT), SignLanguageHandler) as httpd:
-        print(f"Server serving 'signs.db' on http://localhost:{PORT}")
+    with ThreadingHTTPServer(("0.0.0.0", PORT), SignLanguageHandler) as httpd:
+        print(f"Server serving 'signs.db' on http://0.0.0.0:{PORT}")
         httpd.serve_forever()
